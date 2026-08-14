@@ -13,6 +13,39 @@ export function decideToggle(active: ActiveTimerState | null, cfg: { projectId: 
 
 export interface DisplayFields { customer: boolean; project: boolean; activity: boolean; elapsed: boolean; }
 
+/** Default field selection when a Current key has never been configured (spec §7.3). */
+const DEFAULT_DISPLAY_FIELDS: DisplayFields = { customer: true, project: false, activity: false, elapsed: true };
+
+/**
+ * Normalizes the stored `fields` setting for a Current key into a {@link DisplayFields}.
+ *
+ * R7: the Property Inspector's `sdpi-checkbox-list` (Task 12) stores the selected fields as
+ * a string ARRAY (e.g. `["customer","elapsed"]`), not the `DisplayFields` object
+ * {@link formatDisplay} expects — so this is the one place that reconciles the two shapes.
+ * Tolerant of unknown keys/entries in either shape, and of `undefined`/`null` (never
+ * configured), which falls back to {@link DEFAULT_DISPLAY_FIELDS}.
+ */
+export function toDisplayFields(stored: string[] | DisplayFields | undefined | null): DisplayFields {
+  if (stored == null) return { ...DEFAULT_DISPLAY_FIELDS };
+
+  if (Array.isArray(stored)) {
+    const selected = new Set(stored);
+    return {
+      customer: selected.has("customer"),
+      project: selected.has("project"),
+      activity: selected.has("activity"),
+      elapsed: selected.has("elapsed"),
+    };
+  }
+
+  return {
+    customer: Boolean(stored.customer),
+    project: Boolean(stored.project),
+    activity: Boolean(stored.activity),
+    elapsed: Boolean(stored.elapsed),
+  };
+}
+
 export function formatDisplay(
   state: ActiveTimerState | null,
   opts: { fields: DisplayFields; nowMs: number; idleText: string },

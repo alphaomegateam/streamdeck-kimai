@@ -1,8 +1,9 @@
 import streamDeck from "@elgato/streamdeck";
+import { CurrentTimerAction } from "./actions/current";
 import { StopTimerAction } from "./actions/stop";
 import { applyGlobalSettings, refreshConnection } from "./runtime";
 import type { GlobalSettings } from "./settings";
-// (Start / Current / Toggle actions are registered here in later tasks.)
+// (Start / Toggle actions are registered here in later tasks.)
 
 // Keep the cached connection in step with the Property Inspector. This reads the event
 // payload rather than calling `refreshConnection()`: `getGlobalSettings()` itself emits
@@ -13,6 +14,7 @@ streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>((ev) => {
 
 // Register actions before connecting so no `willAppear` sent on registration is missed.
 streamDeck.actions.registerAction(new StopTimerAction());
+streamDeck.actions.registerAction(new CurrentTimerAction());
 
 // R11: connect FIRST. `getGlobalSettings()` sends a command over the WebSocket and awaits
 // the reply, and `Connection.send()` blocks until `connect()` has resolved — so awaiting
