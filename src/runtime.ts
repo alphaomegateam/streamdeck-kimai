@@ -1,5 +1,10 @@
 import streamDeck from "@elgato/streamdeck";
+// `JsonObject`/`JsonValue` are NOT re-exported by `@elgato/streamdeck` 2.1.1 (only the API
+// and event types are), so they are imported from the package that defines them. Type-only,
+// so nothing is added to the bundle.
+import type { JsonValue } from "@elgato/utils";
 import type { KimaiClient } from "./kimai/client";
+import { localIsoDateTime, toActivityItems, toId, toProjectItems, type TimerKeyConfig } from "./logic";
 import { makeClient, pollIntervalMs, toConnection, type ConnectionSettings, type GlobalSettings } from "./settings";
 import { ActiveTimerPoller, type PollerSubscriber } from "./state/poller";
 
@@ -196,4 +201,93 @@ export class PollerSubscriptions {
 /** Extracts a loggable message from an unknown throwable without leaking settings objects. */
 export function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * The current local time as an HTML5 datetime (`YYYY-MM-DDTHH:mm:ss`) for a Kimai
+ * timesheet `begin`. See {@link localIsoDateTime} for why this is not `toISOString()`.
+ */
+export function nowLocalIso(): string {
+  return localIsoDateTime(new Date());
+}
+
+/**
+ * Starts a timer for a configured Start/Toggle key, first stopping `activeToStop`.
+ *
+ * Shared by both key actions so the stop-then-start sequence exists once: Start passes the
+ * running timesheet only when its `stopRunningFirst` setting is on, Toggle always passes it
+ * (spec §7.4 — a Toggle key that is not already running replaces whatever is). Both have
+ * already fetched the running timesheet by the time they call this, so it does no lookup of
+ * its own and issues no redundant request.
+ */
+export async function startConfiguredTimer(
+  client: KimaiClient,
+  cfg: TimerKeyConfig,
+  activeToStop: { id: number } | null,
+): Promise<void> {
+  if (activeToStop) {
+    await client.stop(activeToStop.id);
+  }
+
+  await client.start({
+    project: cfg.projectId,
+    activity: cfg.activityId,
+    begin: nowLocalIso(),
+    description: cfg.description,
+    tags: cfg.tags,
+  });
+}
+
+/**
+ * Answers a Property Inspector datasource request, replying on the PI channel.
+ *
+ * Contract consumed by Task 12's inspectors — request `{ event: "getProjects" }` or
+ * `{ event: "getActivities", projectId }`, reply `{ event: "projects" | "activities",
+ * items: { label, value }[] }`. Unknown events and requests made without a usable
+ * connection are silently ignored, which leaves the PI's select empty rather than throwing
+ * into the SDK's event dispatch.
+ *
+ * `projectId` is run through {@link toId} (R3) because the PI's own `sdpi-select` hands its
+ * value back as a string — a `typeof === "number"` guard would reject every real request.
+ *
+ * Replies go through `streamDeck.ui.sendToPropertyInspector`, which targets whichever
+ * property inspector is currently visible. That is the right target here: the SDK only
+ * raises `sendToPlugin` for the visible inspector in the first place. (Note for future
+ * readers: in @elgato/streamdeck 2.1.1 `sendToPropertyInspector` lives on `streamDeck.ui`
+ * itself — there is no `streamDeck.ui.current`, and `Action` has no `sendToPropertyInspector`
+ * despite a stale `{@link Action.sendToPropertyInspector}` reference in the SDK's own JSDoc.)
+ */
+export async function handlePiDatasource(payload: JsonValue): Promise<void> {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return;
+  }
+
+  // Match the request BEFORE touching the connection, so an inspector message this helper
+  // does not own stays a silent no-op rather than logging a misleading warning.
+  const request = payload.event;
+  if (request !== "getProjects" && request !== "getActivities") {
+    return;
+  }
+
+  const client = clientFactory();
+  if (client === null) {
+    logger.warn(`Property Inspector requested "${request}" before the connection was configured.`);
+    return;
+  }
+
+  try {
+    if (request === "getProjects") {
+      await streamDeck.ui.sendToPropertyInspector({ event: "projects", items: toProjectItems(await client.listProjects()) });
+      return;
+    }
+
+    // R3: the inspector's own project `sdpi-select` hands its value back as a string.
+    const projectId = toId(payload.projectId);
+    if (projectId === null) return;
+    await streamDeck.ui.sendToPropertyInspector({ event: "activities", items: toActivityItems(await client.listActivities(projectId)) });
+  } catch (err) {
+    // Never rethrow: this runs inside the SDK's `sendToPlugin` dispatch, and the PI simply
+    // renders an empty list. `message()` carries the Kimai error, never the settings.
+    logger.error(`Property Inspector datasource request failed: ${message(err)}`);
+  }
 }

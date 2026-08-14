@@ -1,5 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { decideToggle, formatDisplay, toDisplayFields, type DisplayFields } from "./logic";
+import {
+  decideToggle,
+  formatDisplay,
+  localIsoDateTime,
+  toActivityItems,
+  toDisplayFields,
+  toId,
+  toProjectItems,
+  toTimerKeyConfig,
+  type DisplayFields,
+} from "./logic";
 
 describe("decideToggle", () => {
   const cfg = { projectId: 2, activityId: 9 };
@@ -68,5 +78,159 @@ describe("toDisplayFields", () => {
   it("is tolerant of unknown keys on an object", () => {
     const stored = { customer: true, project: false, activity: false, elapsed: true, extra: "ignored" } as unknown as DisplayFields;
     expect(toDisplayFields(stored)).toEqual(DEFAULT);
+  });
+});
+
+describe("toId", () => {
+  it("passes a number through", () => { expect(toId(7)).toBe(7); });
+
+  // R3: `sdpi-select` stores its value as a STRING, so every id arriving from the
+  // Property Inspector is a string even though Kimai's API wants a number.
+  it("coerces the string a Property Inspector select stores", () => { expect(toId("7")).toBe(7); });
+
+  it("treats a never-configured key as unconfigured", () => {
+    expect(toId(undefined)).toBeNull();
+    expect(toId(null)).toBeNull();
+  });
+
+  it("treats a cleared select ('') as unconfigured", () => { expect(toId("")).toBeNull(); });
+  it("treats whitespace as unconfigured", () => { expect(toId("  ")).toBeNull(); });
+  it("rejects non-numeric text rather than sending NaN to Kimai", () => { expect(toId("abc")).toBeNull(); });
+
+  it("rejects zero and negatives, which are not Kimai ids", () => {
+    expect(toId(0)).toBeNull();
+    expect(toId("-3")).toBeNull();
+  });
+
+  it("rejects a fractional id", () => { expect(toId("1.5")).toBeNull(); });
+});
+
+describe("toTimerKeyConfig", () => {
+  it("coerces both ids so the start payload and the state comparison use numbers", () => {
+    expect(toTimerKeyConfig({ projectId: "2", activityId: "9" })).toEqual({
+      projectId: 2,
+      activityId: 9,
+      description: undefined,
+      tags: undefined,
+      stopRunningFirst: true,
+    });
+  });
+
+  it("returns null when the project is not configured", () => {
+    expect(toTimerKeyConfig({ activityId: "9" })).toBeNull();
+  });
+
+  it("returns null when the activity is not configured", () => {
+    expect(toTimerKeyConfig({ projectId: "2" })).toBeNull();
+  });
+
+  it("returns null for entirely absent settings", () => {
+    expect(toTimerKeyConfig(undefined)).toBeNull();
+  });
+
+  it("carries description and tags through", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9, description: "Sprint", tags: "a,b" })).toMatchObject({
+      description: "Sprint",
+      tags: "a,b",
+    });
+  });
+
+  it("drops empty description/tags rather than sending empty strings to Kimai", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9, description: "", tags: "" })).toMatchObject({
+      description: undefined,
+      tags: undefined,
+    });
+  });
+
+  // Spec §9: "stop running first" defaults to ON.
+  it("defaults stopRunningFirst to on when never set", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9 })?.stopRunningFirst).toBe(true);
+  });
+
+  it("honours an explicit true", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9, stopRunningFirst: true })?.stopRunningFirst).toBe(true);
+  });
+
+  it("honours an explicit false", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9, stopRunningFirst: false })?.stopRunningFirst).toBe(false);
+  });
+
+  it("honours the string 'false' a Property Inspector checkbox may store", () => {
+    expect(toTimerKeyConfig({ projectId: 2, activityId: 9, stopRunningFirst: "false" })?.stopRunningFirst).toBe(false);
+  });
+});
+
+describe("toProjectItems", () => {
+  it("labels a project with its customer when one is present", () => {
+    expect(toProjectItems([{ id: 4, name: "Loxo", customer: { id: 1, name: "CP" } }])).toEqual([
+      { label: "CP — Loxo", value: 4 },
+    ]);
+  });
+
+  it("falls back to the bare project name when there is no customer", () => {
+    expect(toProjectItems([{ id: 4, name: "Loxo" }])).toEqual([{ label: "Loxo", value: 4 }]);
+  });
+
+  it("falls back to the bare project name when the customer has no name", () => {
+    expect(toProjectItems([{ id: 4, name: "Loxo", customer: { id: 1, name: "" } }])).toEqual([
+      { label: "Loxo", value: 4 },
+    ]);
+  });
+
+  it("maps every project and preserves order", () => {
+    expect(
+      toProjectItems([
+        { id: 4, name: "Loxo", customer: { id: 1, name: "CP" } },
+        { id: 5, name: "Internal" },
+      ]),
+    ).toEqual([
+      { label: "CP — Loxo", value: 4 },
+      { label: "Internal", value: 5 },
+    ]);
+  });
+
+  it("returns an empty list for no projects", () => { expect(toProjectItems([])).toEqual([]); });
+});
+
+describe("toActivityItems", () => {
+  it("maps activities to name/id pairs", () => {
+    expect(toActivityItems([{ id: 9, name: "Dev" }, { id: 10, name: "QA", project: 4 }])).toEqual([
+      { label: "Dev", value: 9 },
+      { label: "QA", value: 10 },
+    ]);
+  });
+
+  it("returns an empty list for no activities", () => { expect(toActivityItems([])).toEqual([]); });
+});
+
+describe("localIsoDateTime", () => {
+  // Kimai's timesheet `begin` must be an HTML5 local datetime — no `Z`, no ±HH:MM offset.
+  // `Date.prototype.toISOString()` emits UTC and would shift the timer by the local offset.
+  it("formats a Date as HTML5 local datetime with no zone marker", () => {
+    expect(localIsoDateTime(new Date(2026, 7, 14, 10, 30, 5))).toBe("2026-08-14T10:30:05");
+  });
+
+  it("zero-pads single-digit months, days, hours, minutes and seconds", () => {
+    expect(localIsoDateTime(new Date(2026, 0, 2, 3, 4, 5))).toBe("2026-01-02T03:04:05");
+  });
+
+  it("emits neither a 'Z' suffix nor a UTC offset", () => {
+    const formatted = localIsoDateTime(new Date(2026, 7, 14, 10, 30, 5));
+    expect(formatted).not.toMatch(/Z$/);
+    expect(formatted).not.toMatch(/[+-]\d{2}:?\d{2}$/);
+    expect(formatted).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+  });
+
+  it("uses local wall-clock time, not UTC", () => {
+    // Built from LOCAL components, so the formatted output must echo them back on any
+    // machine — which `toISOString()` only would on a UTC host.
+    const local = new Date(2026, 11, 31, 23, 59, 59);
+    expect(localIsoDateTime(local)).toBe("2026-12-31T23:59:59");
+
+    // And a Date built from a UTC instant must render in local wall-clock terms.
+    const utcNoon = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
+    expect(localIsoDateTime(utcNoon)).toBe(
+      `2026-06-${String(utcNoon.getDate()).padStart(2, "0")}T${String(utcNoon.getHours()).padStart(2, "0")}:00:00`,
+    );
   });
 });
