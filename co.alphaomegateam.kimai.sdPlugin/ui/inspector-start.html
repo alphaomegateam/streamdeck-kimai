@@ -72,7 +72,7 @@
         <sdpi-password setting="apiToken" global required></sdpi-password>
       </sdpi-item>
       <sdpi-item label="Refresh (s)">
-        <sdpi-textfield setting="pollIntervalSeconds" global placeholder="3"></sdpi-textfield>
+        <sdpi-textfield setting="pollIntervalSeconds" global pattern="[0-9]+" placeholder="3"></sdpi-textfield>
       </sdpi-item>
       <!-- Spec §6.1 — see inspector-connection.html. Wired by kimai-pi.js via these ids. -->
       <sdpi-item>

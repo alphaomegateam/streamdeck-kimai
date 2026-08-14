@@ -51,6 +51,7 @@ nothing to do with the behavior being tested.
 | 1.4 | Right-click inside the Property Inspector → Inspect (devtools), Console tab. | No red errors, in particular no 404 for `lib/sdpi-components.js`. | |
 | 1.5 | **Offline render.** Disconnect the machine from the network entirely. Close and reopen each of the four panels. | Every panel still renders fully styled. This is the real proof of the no-CDN requirement — a CDN reference would degrade to unstyled controls here and nowhere else. | |
 | 1.6 | Key icons on the deck. | Each of the four actions shows its own artwork, not a generic placeholder — confirms `imgs/` shipped. | |
+| 1.7 | The "Kimai Timers" heading in the actions sidebar. | Its small stopwatch icon is crisp, not a blurry or washed-out shrink of a large image. `Icon` (256/512) and `CategoryIcon` (28/56) are now separate drawings; a soft or faint icon here means the wrong one is being used. | |
 
 ## 2. Connection panel
 
@@ -184,7 +185,7 @@ grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ;
 | 8.1 | Set Refresh to `1`. Restart the plugin. | Keys update about once a second. | |
 | 8.2 | Set Refresh to `0`. Restart the plugin. | Treated as the 1 s floor, not zero. Keys keep updating. | |
 | 8.3 | Set Refresh to blank. Restart the plugin. | Treated as the 3 s default. Keys keep updating. | |
-| 8.4 | **Type `abc`** into Refresh. Restart the plugin. | Falls back to the 3 s default. **The key must keep updating** — a non-numeric entry must never stop the poller. | |
+| 8.4 | **Type `abc`** into Refresh. | The field shows the invalid marker immediately (a digits `pattern`). It is still *stored* — sdpi-components marks, it does not block — so restart the plugin and confirm the fallback still holds: 3 s default, **key keeps updating**. A non-numeric entry must never stop the poller. | |
 | 8.5 | Change Refresh *without* restarting. | **The old interval stays in effect.** This is a known v1 limitation — the poller captures its interval at construction. Confirm the behavior, and confirm the README documents it. | |
 
 ## 9. Property Inspector layout in the real panel chrome

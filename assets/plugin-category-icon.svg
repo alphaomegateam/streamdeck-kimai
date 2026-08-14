@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- SOURCE for co.alphaomegateam.kimai.sdPlugin/imgs/plugin/category.png (28px) and
+       category@2x.png (56px). The manifest points at the PNGs; regeneration steps are in
+       the README's Development section.
+
+       Kept OUTSIDE the .sdPlugin bundle on purpose: a category.svg sitting beside
+       category.png makes `streamdeck validate` warn that CategoryIcon is ambiguous.
+
+       Drawn for 28px, not downscaled from the 256px plugin icon: at that size the big
+       icon's strokes fall below one device pixel and the dial washes out. Strokes here are
+       heavier and the dial fills more of the canvas. imgs/plugin/icon.png stays the 256/512
+       art for the Marketplace listing. -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Crown / stem -->
+    <path d="M50,10 V18" stroke-width="12"/>
+    <!-- Dial -->
+    <circle cx="50" cy="59" r="35" stroke-width="10"/>
+    <!-- Hands at 12 and 3, the pose the 256px icon uses. -->
+    <path d="M50,59 V36 M50,59 H72" stroke-width="10"/>
+  </g>
+</svg>

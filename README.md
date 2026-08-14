@@ -186,6 +186,26 @@ npx streamdeck validate co.alphaomegateam.kimai.sdPlugin
 npx streamdeck pack co.alphaomegateam.kimai.sdPlugin
 ```
 
+Icons: the four action icons are hand-authored SVGs in
+`co.alphaomegateam.kimai.sdPlugin/imgs/actions/`, referenced directly by the manifest. The
+plugin `Icon` is `imgs/plugin/icon.png` (256/512, for the listing); the `CategoryIcon` is a
+separate, bolder drawing sized for the actions sidebar — source in
+`assets/plugin-category-icon.svg`, rasterized to `imgs/plugin/category.png` (28) and
+`category@2x.png` (56). To regenerate those two after editing the source, render the SVG at
+28 and 56 CSS pixels on a transparent background, e.g.:
+
+```bash
+printf '<html><head><style>html,body{margin:0;background:transparent}img{display:block}</style></head><body><img src="%s" width="%s" height="%s"></body></html>' \
+  "$PWD/assets/plugin-category-icon.svg" 28 28 > /tmp/cat28.html
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+  --default-background-color=00000000 --force-device-scale-factor=1 --hide-scrollbars \
+  --screenshot=co.alphaomegateam.kimai.sdPlugin/imgs/plugin/category.png \
+  --window-size=28,28 file:///tmp/cat28.html
+```
+
+Keep image *sources* out of the `.sdPlugin` directory: two files with the same basename and
+different extensions make `streamdeck validate` warn that the manifest reference is ambiguous.
+
 The plugin is TypeScript bundled with Rollup into a single ESM file. All Kimai calls happen in
 the plugin process, never in the Property Inspector — the inspector asks the plugin for dropdown
 data over the Stream Deck message channel, so the token never enters a webview. The Property

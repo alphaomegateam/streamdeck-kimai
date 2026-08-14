@@ -4,7 +4,7 @@
   "Version": "0.1.0.0",
   "Author": "Alpha Omega Team",
   "UUID": "co.alphaomegateam.kimai",
-  "Icon": "imgs/plugin/category",
+  "Icon": "imgs/plugin/icon",
   "Description": "Start, stop, toggle, and view Kimai time-tracking timers.",
   "SDKVersion": 2,
   "Software": { "MinimumVersion": "7.1" },
