@@ -12,7 +12,7 @@
     { "Platform": "mac", "MinimumVersion": "13" },
     { "Platform": "windows", "MinimumVersion": "10" }
   ],
-  "Nodejs": { "Version": "24", "Debug": "enabled" },
+  "Nodejs": { "Version": "24" },
   "CodePath": "bin/plugin.js",
   "Category": "Kimai Timers",
   "CategoryIcon": "imgs/plugin/category",
