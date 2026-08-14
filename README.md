@@ -150,6 +150,9 @@ Honest list, not a roadmap.
   test against, and with the default setting the path is never reached.
 - **Only the Current Timer key shows that Kimai is unreachable.** The other three hold their
   last icon rather than claiming your timer stopped. See Troubleshooting.
+- **Elapsed time is never wrapped or shortened.** By design — breaking `H:MM` across lines would
+  hurt the most time-sensitive value on the key — so a timer left running past 99 hours (e.g.
+  `313:30`) can still overflow a narrow key, the same clipping this release otherwise fixes.
 - **Not tested on a physical device.** v0.1.0 was built and unit-tested without a Stream Deck
   attached. The logic is covered by tests and the packaged plugin has been confirmed to boot,
   but the on-device behavior is verified by hand against

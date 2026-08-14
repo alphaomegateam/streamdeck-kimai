@@ -487,4 +487,25 @@ describe("currentKeyTitle", () => {
   it("uses the key's configured idle text", () => {
     expect(currentKeyTitle({ state: null, error: null }, { ...opts, idleText: "Idle" })).toBe("Idle");
   });
+
+  // These three exercise `charsPerLine` through `currentKeyTitle` itself — every other
+  // wrapping test in this file calls `formatDisplay` directly, which leaves the plugin's
+  // sole production entry point (src/actions/current.ts) covered only in its unwrapped mode.
+  describe("with a width configured", () => {
+    const wrapFields: DisplayFields = { customer: true, project: false, activity: false, elapsed: true };
+    const wrapOpts = { fields: wrapFields, nowMs: opts.nowMs, idleText: "—", charsPerLine: 8 };
+
+    it("wraps and caps the running timer's title, with elapsed last", () => {
+      expect(currentKeyTitle({ state, error: null }, wrapOpts)).toBe("Creative\nPeople\n1:00");
+    });
+
+    it("still returns OFFLINE_TITLE, unwrapped, when the poll failed", () => {
+      expect(currentKeyTitle({ state: null, error: new Error("down") }, wrapOpts)).toBe(OFFLINE_TITLE);
+      expect(currentKeyTitle({ state, error: new Error("down") }, wrapOpts)).toBe(OFFLINE_TITLE);
+    });
+
+    it("still returns the idle text when nothing is running", () => {
+      expect(currentKeyTitle({ state: null, error: null }, { ...wrapOpts, idleText: "Idle" })).toBe("Idle");
+    });
+  });
 });
