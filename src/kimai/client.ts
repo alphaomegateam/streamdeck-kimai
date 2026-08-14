@@ -1,4 +1,4 @@
-import type { KimaiActiveTimesheet } from "./types";
+import type { KimaiActiveTimesheet, KimaiProject, KimaiActivity } from "./types";
 
 export function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
@@ -14,9 +14,9 @@ export class KimaiClient {
     const res = await this.fetchImpl(`${this.base}${path}`, {
       ...init,
       headers: {
+        ...(init?.headers ?? {}),
         "Authorization": `Bearer ${this.token}`,
         "Content-Type": "application/json",
-        ...(init?.headers ?? {}),
       },
     });
     if (!res.ok) {
@@ -29,5 +29,22 @@ export class KimaiClient {
 
   getActive(): Promise<KimaiActiveTimesheet[]> {
     return this.request<KimaiActiveTimesheet[]>("/api/timesheets/active");
+  }
+
+  listProjects(): Promise<KimaiProject[]> {
+    return this.request<KimaiProject[]>("/api/projects?visible=1");
+  }
+
+  listActivities(projectId: number): Promise<KimaiActivity[]> {
+    return this.request<KimaiActivity[]>(`/api/activities?project=${projectId}&globals=true&visible=1`);
+  }
+
+  async ping(): Promise<boolean> {
+    try {
+      await this.request("/api/version");
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

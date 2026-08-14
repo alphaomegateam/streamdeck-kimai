@@ -18,7 +18,7 @@ describe("KimaiClient.getActive", () => {
     const client = new KimaiClient("https://t.example.com/", "tok123", fetchMock as unknown as typeof fetch);
     const active = await client.getActive();
     expect(fetchMock).toHaveBeenCalledWith("https://t.example.com/api/timesheets/active", expect.objectContaining({
-      headers: expect.objectContaining({ "Authorization": "Bearer tok123" }),
+      headers: expect.objectContaining({ "Authorization": "Bearer tok123", "Content-Type": "application/json" }),
     }));
     expect(active[0].project.customer?.name).toBe("Creative People");
   });
@@ -27,5 +27,53 @@ describe("KimaiClient.getActive", () => {
     const fetchMock = vi.fn(async () => new Response("nope", { status: 401 }));
     const client = new KimaiClient("https://t.example.com", "bad", fetchMock as unknown as typeof fetch);
     await expect(client.getActive()).rejects.toThrow(/401/);
+  });
+});
+
+describe("KimaiClient request header precedence", () => {
+  it("keeps the Authorization and Content-Type defaults even when a caller supplies headers", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const client = new KimaiClient("https://t.example.com", "secret-token", fetchMock as unknown as typeof fetch);
+    // Reach into the private request() helper to prove the invariant holds for ANY caller,
+    // not just the callers that happen to exist today.
+    const requestFn = (client as unknown as { request<T>(path: string, init?: RequestInit): Promise<T> }).request.bind(client);
+    await requestFn("/api/version", {
+      headers: { Authorization: "Bearer attacker-supplied", "X-Custom": "1" },
+    });
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = (init as RequestInit).headers as Record<string, string>;
+    expect(headers["Authorization"]).toBe("Bearer secret-token");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(headers["X-Custom"]).toBe("1");
+  });
+});
+
+describe("KimaiClient list methods", () => {
+  const ok = (data: unknown) => vi.fn(async () => new Response(JSON.stringify(data), { status: 200 }));
+
+  it("listProjects hits /api/projects?visible=1", async () => {
+    const f = ok([{ id: 2, name: "Loxo" }]);
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    const projects = await c.listProjects();
+    expect(f.mock.calls[0][0]).toBe("https://t.example.com/api/projects?visible=1");
+    expect(projects[0].name).toBe("Loxo");
+  });
+
+  it("listActivities filters by project and includes globals", async () => {
+    const f = ok([{ id: 9, name: "Dev" }]);
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    await c.listActivities(2);
+    expect(f.mock.calls[0][0]).toBe("https://t.example.com/api/activities?project=2&globals=true&visible=1");
+  });
+
+  it("ping returns true on success", async () => {
+    const c = new KimaiClient("https://t.example.com", "t", ok({ version: "2.x" }) as unknown as typeof fetch);
+    expect(await c.ping()).toBe(true);
+  });
+
+  it("ping returns false on failure", async () => {
+    const f = vi.fn(async () => new Response("x", { status: 500 }));
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    expect(await c.ping()).toBe(false);
   });
 });

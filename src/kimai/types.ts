@@ -3,7 +3,7 @@ export interface KimaiProject { id: number; name: string; customer?: KimaiCustom
 export interface KimaiActivity { id: number; name: string; project?: number | null; visible?: boolean; }
 export interface KimaiActiveTimesheet {
   id: number;
-  begin: string;              // ISO 8601
+  begin: string;              // HTML5 local datetime, e.g. 2026-08-14T10:00:00 (no UTC offset)
   project: KimaiProject;      // expanded (has nested customer)
   activity: KimaiActivity;    // expanded
   description?: string | null;
