@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-kimai",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Control and view Kimai time-tracking timers from an Elgato Stream Deck.",
   "type": "module",
   "license": "MIT",

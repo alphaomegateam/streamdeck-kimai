@@ -1,12 +1,12 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Kimai Timers",
-  "Version": "0.1.0.0",
+  "Version": "0.1.1.0",
   "Author": "Alpha Omega Team",
   "UUID": "co.alphaomegateam.kimai",
   "Icon": "imgs/plugin/icon",
   "Description": "Start, stop, toggle, and view Kimai time-tracking timers.",
-  "SDKVersion": 2,
+  "SDKVersion": 3,
   "Software": { "MinimumVersion": "7.1" },
   "OS": [
     { "Platform": "mac", "MinimumVersion": "13" },
