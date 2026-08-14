@@ -3,6 +3,8 @@
 Start, stop, toggle, and watch [Kimai](https://www.kimai.org/) time-tracking timers from an
 Elgato Stream Deck.
 
+![Four Kimai keys on a Stream Deck: a Start key running, a Stop key, and two Current Timer keys showing the running project with elapsed time and the running customer](docs/marketplace/01-keys.png)
+
 Kimai's web UI is a browser tab away, which is exactly the problem: switching to it to start a
 timer is the friction that makes people forget to track time at all. This plugin puts the timer
 on a physical key, and puts the currently-running timer on the deck where you can see it without
