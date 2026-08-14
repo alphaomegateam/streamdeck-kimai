@@ -73,12 +73,17 @@ export class KimaiClient {
   /**
    * Activities selectable for a project.
    *
-   * Deliberately sends NO `globals` parameter. Verified against a live Kimai 2.57.0:
-   * `globals=1` means "return ONLY global activities" and it *overrides* the project
-   * filter, so passing it drops the project's own activities entirely (a project with
-   * 2 own activities returned 8 globals and none of its own). Omitting it returns the
-   * correct dependent-dropdown set: the project's own activities, plus globals where
-   * the project permits them.
+   * Deliberately sends NO `globals` parameter.
+   *
+   * MEASURED against a live Kimai 2.57.0: `globals=1` *overrides* the project filter rather
+   * than adding to it — a project with 2 activities of its own returned 8 global activities
+   * and none of its own. Omitting the parameter returned exactly that project's 2 own
+   * activities.
+   *
+   * INFERRED, not measured: that the un-parameterised response also includes global
+   * activities on instances where the project permits them. The one project tested had none
+   * to observe, so treat the dropdown's exact contents as unverified — QA 4.5 compares it
+   * against Kimai's own web UI for the same project.
    *
    * `visible=1` is the visibility enum (1 = visible, 2 = hidden, 3 = both).
    */

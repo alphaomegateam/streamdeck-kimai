@@ -15,10 +15,10 @@ REST API (Kimai 2.x) and the Stream Deck app 7.1 or newer, on macOS 13+ or Windo
 
 | Action | What it does |
 |---|---|
-| **Start Timer** | Starts a timer on a project and activity you pick when you set the key up. Optional description and tags. By default it stops whatever timer is already running first. |
+| **Start Timer** | Starts a timer on a project and activity you pick when you set the key up. Optional description and tags. By default it stops whatever timer is already running first. The icon turns green while its own project and activity are the timer that is running. |
 | **Stop Timer** | Stops the running timer, whatever it is. Shows an active or greyed icon depending on whether anything is running. Needs no configuration beyond the connection. |
 | **Current Timer** | Displays the running timer — any combination of customer, project, activity and elapsed time. Shows text of your choosing when nothing is running. Does nothing when pressed. |
-| **Toggle Timer** | One key, both directions. Press to start its project/activity; press again to stop. The icon shows which state it is in. |
+| **Toggle Timer** | One key, both directions. Press to start its project/activity; press again to stop. The icon shows which state it is in. Like Start, it stops whatever else is running before starting, unless you turn that off. |
 
 All four share one Kimai connection: enter the URL and token once, on any key, and every key
 uses it.
@@ -90,11 +90,13 @@ connection** section.
 - **Refresh (s)** — how often the plugin asks Kimai what is running. Blank means 3 seconds.
   1 second is the floor.
 
-These are global. Enter them once.
+Then press **Test connection**. It says either `Connected. Kimai answered at …` or what
+specifically went wrong — a rejected token, a host that will not resolve, an untrusted
+certificate — rather than a generic failure. These settings are global: enter them once.
 
-**2. Add a Current Timer key.** This is the one worth placing first — it tells you whether the
-connection works. Within a few seconds it either shows your running timer or your idle text. If
-it shows an alert instead, the URL or token is wrong.
+**2. Add a Current Timer key.** Within a few seconds it either shows your running timer or your
+idle text. If it shows `⚠ Offline`, the plugin cannot reach Kimai or the token is being
+rejected — press **Test connection** to find out which.
 
 Tick which fields you want on the key: customer, project, activity, elapsed. Two or three lines
 fit comfortably; four is tight. "When idle" is the text shown when no timer is running — leave it
@@ -110,8 +112,9 @@ you want — pressing a Start key then behaves like "switch to this task." Untic
 Kimai is configured to allow concurrent timers and you actually want them.
 
 **4. Add Stop and Toggle keys as you like.** Stop needs nothing. Toggle is configured exactly
-like Start, minus the stop-first option (it always stops its own timer when you press it while
-running).
+like Start, stop-first option included: pressing it while its own timer runs always stops that
+timer, and pressing it while something *else* runs stops that other timer first unless you
+untick the box.
 
 If a dropdown is empty, press **Reload lists**. If it stays empty, the hint line under it will
 tell you why — no credentials, no activities on that project, or Kimai unreachable.
@@ -133,6 +136,14 @@ Honest list, not a roadmap.
   timesheet Kimai reports. On a default Kimai, which allows one active entry, that is the same
   thing. On a Kimai configured for concurrent timers, pressing Start stops one of the N running
   timers and leaves the rest going.
+- **A rejected concurrent start is not retried.** With "Stop running timer first" unticked on a
+  Kimai that enforces an active-entry limit, the start can be refused; the key flashes an alert
+  and logs the error, and you press it again (or tick the box). The design spec floats an
+  automatic "stop the other timer, retry once" path — it is deliberately not implemented,
+  because verifying it needs a Kimai configured for concurrent timers that nobody has had to
+  test against, and with the default setting the path is never reached.
+- **Only the Current Timer key shows that Kimai is unreachable.** The other three hold their
+  last icon rather than claiming your timer stopped. See Troubleshooting.
 - **Not tested on a physical device.** v0.1.0 was built and unit-tested without a Stream Deck
   attached. The logic is covered by tests and the packaged plugin has been confirmed to boot,
   but the on-device behavior is verified by hand against
@@ -140,10 +151,17 @@ Honest list, not a roadmap.
 
 ## Troubleshooting
 
-**Keys show an alert triangle.** The plugin cannot reach Kimai or the token is rejected. Check
-`co.alphaomegateam.kimai.sdPlugin/logs/` — the failure is logged with the HTTP status. A 401
-means the token is wrong or revoked; a connection error means the URL is wrong or the host is
-down.
+**A Current Timer key reads `⚠ Offline`.** That is the plugin's one visible outage signal: it
+cannot reach Kimai, or the token is being rejected. Press **Test connection** in any inspector —
+it names the specific cause. The failure is also in
+`co.alphaomegateam.kimai.sdPlugin/logs/`, logged once when it starts and once when it clears.
+
+**Stop, Start and Toggle keys look frozen during an outage.** They are, on purpose. A failed
+poll is not evidence that no timer is running, so those keys hold whatever icon they last
+painted rather than greying out and claiming your timer stopped. Only the Current Timer key
+reports the outage, because it is the only one with text to say it in. If you keep no Current
+Timer key on your deck, you will not see an outage on the deck at all — the plugin log and
+**Test connection** are how you find it.
 
 **Dropdowns are empty.** Press **Reload lists**. The hint under each dropdown states the reason.
 
@@ -161,7 +179,7 @@ change.
 
 ```bash
 npm install
-npm test          # vitest, 82 tests
+npm test          # vitest
 npm run build     # rollup → co.alphaomegateam.kimai.sdPlugin/bin/plugin.js
 npm run watch     # rebuild on change
 npx streamdeck validate co.alphaomegateam.kimai.sdPlugin

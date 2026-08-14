@@ -59,7 +59,7 @@ panel.
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 2.1 | Panel contents. | Exactly three rows — Kimai URL, API token, Refresh (s) — plus one hint line. | |
+| 2.1 | Panel contents. | Kimai URL, API token, Refresh (s), a **Test connection** button, and the hint line. | |
 | 2.2 | Type `http://x` in Kimai URL. | Field shows the invalid marker. | |
 | 2.3 | Change it to `https://…`. | Marker clears. | |
 | 2.4 | Type `HTTPS://your-kimai-host` (uppercase scheme). | **Accepted, not flagged.** The plugin accepts an uppercase scheme, so the field must too. Regression check for the case-sensitivity fix. | |
@@ -68,6 +68,25 @@ panel.
 | 2.7 | Enter a real URL + token. Select a different key, come back. | All three values still present. | |
 | 2.8 | Open a *second* Stop key. | Same values pre-filled — they are global, one connection for all keys. | |
 | 2.9 | Change the base URL or token to something valid-but-different while keys are on the deck. | Takes effect **without** restarting the plugin (the client is rebuilt per poll). | |
+
+### Test connection (spec §6.1, §11)
+
+The button is in all four panels — the Stop panel and the **Kimai connection** block of the
+other three. Every check below is about the *specific* message: "connection failed" would send
+a user to the wrong fix, which is the whole reason this reports a cause.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 2.10 | Correct URL + token. Press **Test connection**. | Within a few seconds: `Connected. Kimai answered at https://…`. The URL echoed back is the normalized one (no trailing slash). | |
+| 2.11 | Clear the API token. Press it. | `API token is required.` — no network call is made. | |
+| 2.12 | Restore the URL, replace the token with garbage. Press it. | Names the **401** and points at the token. Not a generic failure, and **not the token itself**. | |
+| 2.13 | Point the URL at a hostname that does not exist (`https://no-such-host.invalid`). Press it. | Says the host name could not be resolved (DNS). | |
+| 2.14 | Point it at a host that is up but has no Kimai (e.g. `https://example.com`). Press it. | Says it reached a server with no Kimai API there (404), and points at the URL — *not* at the token. | |
+| 2.15 | If you have one available: a host with a self-signed or expired TLS certificate. | Says the certificate is untrusted / expired. Skip if you have nothing to point at, and note it as skipped. | |
+| 2.16 | **Type a fresh token and press the button immediately**, without clicking elsewhere first. | The **new** token is tested, not the previous one. The plugin re-reads its global settings for each test, but the panel saves on a debounce — if this ever tests the old value, that race is real and worth recording. | |
+| 2.17 | Press it twice quickly. | The button greys out while a test is in flight; one message, no interleaving. | |
+| 2.18 | Repeat 2.10 from the Start, Toggle and Current panels. | Same behavior in all four. | |
+| 2.19 | After all of the above, grep the logs for your token (see 7.6). | Zero matches. Test connection logs its outcome; it must never log the credential. | |
 
 ## 3. Current Timer key
 
@@ -111,6 +130,11 @@ unset TOKEN
 | 4.13 | With it ticked: start timer A, then press Start key B. | A stops, B runs. | |
 | 4.14 | **With it unticked**: start timer A, then press Start key B. | Kimai reports `Active Entries Limit: 1`. Whether it auto-stops A or rejects B was **not** tested on the build machine (it would have written to production). Either outcome is acceptable *provided the key fails gracefully* — a red alert on the key and a logged error, never a silent no-op and never a stuck key. Record which of the two Kimai does. | |
 | 4.15 | Place two Start keys pointed at different projects. Edit one. | The other is undisturbed. | |
+| 4.16 | **Icon state** (spec §7.1). Press the key to start its timer. | Within one poll the icon turns green (`start-running`). | |
+| 4.17 | Stop that timer in Kimai's web UI. | Within one poll the icon returns to the white play glyph. | |
+| 4.18 | Start a timer for a *different* project. | The key stays white — it highlights only for **its own** project + activity. | |
+| 4.19 | Two Start keys, different projects, one timer running. | Only the matching key is green. | |
+| 4.20 | **Drag a fresh Start key onto the deck while a timer for some other project runs.** | It shows the white play glyph, not green. This is the state-order check: manifest index 0 must be the normal art, since that is what a key shows before any `setState`. A green key here means the `States` array is inverted. | |
 
 ## 5. Stop Timer key
 
@@ -125,13 +149,16 @@ unset TOKEN
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 6.1 | Panel fields. | Same as Start **minus** the "Before starting" checkbox — confirm it is absent. | |
+| 6.1 | Panel fields. | Same as Start, **including** the "Before starting: Stop the running timer" checkbox, ticked by default. (Earlier builds omitted it and Toggle always stopped the other timer; spec §6.2 lists the setting under "Start / Toggle".) | |
 | 6.2 | Repeat 4.2–4.5 and 4.9 on this panel. | Same results. | |
 | 6.3 | Press with nothing running. | Starts a timer; icon changes to running. | |
 | 6.4 | Press again. | Stops; icon returns to idle. | |
 | 6.5 | Configure it for an already-running timer's project + activity. | Icon shows running. | |
 | 6.6 | **First-tick poll failure.** Stop Kimai (or block the host in `/etc/hosts`), then drag a *fresh* Toggle key onto the deck. | The key sits on the manifest default state — index 0, `toggle-idle` — i.e. it reads "not running" when the truth is "cannot reach Kimai." This is by design: Toggle deliberately does not repaint on a failed poll. **Confirm the log records the failure**, so the state is at least diagnosable. If this is judged too misleading in practice, it is a v1.1 change, not a bug in this build. | |
 | 6.7 | Restore Kimai. | Key resolves to the correct state within one poll. | |
+| 6.8 | **Stop-first, ticked** (the default). Start timer A in Kimai's web UI, then press a Toggle key configured for a *different* project. | A stops, the Toggle key's timer runs, its icon goes green. | |
+| 6.9 | **Stop-first, unticked**, on a Kimai that allows concurrent timers. Repeat 6.8. | A keeps running and the Toggle key's timer starts alongside it. On a Kimai limited to one active entry, expect the start to be refused: a red alert and a logged error, never a silent no-op. **Record which.** Before this fix Toggle stopped A regardless of the setting, silently closing a timesheet the user never asked to close. | |
+| 6.10 | Press the Toggle key again while its own timer runs, with stop-first **unticked**. | Still stops its own timer. The setting governs the start branch only. | |
 
 ## 7. Error handling and recovery
 
@@ -143,6 +170,8 @@ unset TOKEN
 | 7.4 | Press **Reload lists** with a garbage token. | Within ~6 s both hints read "Couldn't reach Kimai…" and the lists empty. No spinner, no frozen panel. | |
 | 7.5 | Fix the token, press Reload. | Lists come back. | |
 | 7.6 | **Token never appears in logs.** `grep` the whole log directory for a distinctive substring of your token. | Zero matches. | |
+| 7.7 | **The warning glyph renders.** With the token still garbage, look closely at the Current Timer key. | The first line is a warning triangle `⚠` (U+26A0), **not** an empty box, a question mark in a diamond, or a blank. It is a font glyph, not an image, so it depends on whatever font Stream Deck renders key titles with — check this on **both macOS and Windows**. If it tofus on either, the fix is to replace the character (e.g. with plain `Offline`) or to move the signal into artwork. | |
+| 7.8 | While the token is garbage, watch the Stop, Start and Toggle keys. | They hold their previous icons. None greys out, none flashes an alert. Confirms the poll-failure policy (see 7.1). | |
 
 ```bash
 grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ; echo "exit $? (1 = clean)"
@@ -185,8 +214,12 @@ grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ;
 Do not re-do these; they are recorded so the open list above stays honest about what is and
 isn't outstanding.
 
-- **82 unit tests pass** (`npm test`) covering the Kimai client, settings coercion, display
-  formatting, toggle decisions and the poller's backoff.
+- **The unit tests pass** (`npm test`). They cover the Kimai client (request shape, Bearer
+  header, URL normalization, error mapping, `ping`), settings coercion, display formatting, the
+  Current key's offline-vs-idle-vs-running title, toggle decisions, the Test Connection error
+  messages, and the poller's state flattening, elapsed computation, mid-await stop, backoff
+  arithmetic, idle-when-no-subscribers, and one-call-many-subscribers fan-out. No count is
+  quoted here on purpose — a number in prose rots the moment a test is added.
 - **`npx streamdeck validate`** passes against the built `.sdPlugin`.
 - **The `globals` parameter fix** was verified against a live Kimai 2.57.0 by direct API call:
   `?project=25&visible=1` returned the project's own 2 activities, `&globals=1` returned 8
