@@ -232,11 +232,13 @@ export function toId(raw: unknown): number | null {
 /**
  * Characters per line assumed when a Current key has not set one.
  *
- * Eleven is what a 72x72 key fits at Stream Deck's DEFAULT title font size. It is a starting
- * point, not a truth: a user who shrinks the title font fits more, which is the entire reason
- * the value is a setting.
+ * Seven is what a 72x72 key fits at Stream Deck's DEFAULT title font size, measured on real
+ * hardware in v0.1.2: at 11 the line ran off the key entirely, at 8 it exactly spanned the key
+ * with no margin left, so 7 is the first width with visible breathing room. It is still a
+ * starting point, not a truth: a user who shrinks the title font fits more, which is the entire
+ * reason the value is a setting.
  */
-export const DEFAULT_CHARS_PER_LINE = 11;
+export const DEFAULT_CHARS_PER_LINE = 7;
 
 /** Below this a line holds no readable word fragment, only noise. */
 export const MIN_CHARS_PER_LINE = 4;

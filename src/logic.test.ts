@@ -181,8 +181,10 @@ describe("toCharsPerLine", () => {
     expect(toCharsPerLine(Number.POSITIVE_INFINITY)).toBe(MAX_CHARS_PER_LINE);
   });
 
+  // Pinned deliberately: this number was measured on a real deck for v0.1.2 (11 ran off the
+  // key, 8 exactly filled it edge to edge), so a silent drift back to a guess is a regression.
   it("defaults to a width the default title font actually fits", () => {
-    expect(DEFAULT_CHARS_PER_LINE).toBe(11);
+    expect(DEFAULT_CHARS_PER_LINE).toBe(7);
   });
 });
 

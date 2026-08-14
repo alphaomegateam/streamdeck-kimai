@@ -3,8 +3,9 @@
        Same geometry as start.svg — only the colour changes — so the two states read as one
        key in two moods rather than two different keys. Green (#32D74B) is the same "running"
        green toggle-running.svg uses; the soft fill makes it legible at 20x20, where a 7px
-       stroke alone is barely two device pixels. -->
-  <circle cx="50" cy="50" r="42" fill="#32D74B" opacity="0.22"/>
-  <circle cx="50" cy="50" r="42" fill="none" stroke="#32D74B" stroke-width="7"/>
-  <path d="M40,31 L40,69 L72,50 Z" fill="#32D74B"/>
+       stroke alone is barely two device pixels. Like start.svg it clears the bottom third of
+       the key so an overlaid title stays readable. -->
+  <circle cx="50" cy="38" r="25" fill="#32D74B" opacity="0.22"/>
+  <circle cx="50" cy="38" r="25" fill="none" stroke="#32D74B" stroke-width="7"/>
+  <path d="M44,27 L44,49 L64,38 Z" fill="#32D74B"/>
 </svg>

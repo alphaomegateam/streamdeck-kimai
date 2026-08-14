@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Kimai Timers",
-  "Version": "0.1.1.0",
+  "Version": "0.1.2.0",
   "Author": "Alpha Omega Team",
   "UUID": "co.alphaomegateam.kimai",
   "Icon": "imgs/plugin/icon",
