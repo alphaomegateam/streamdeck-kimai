@@ -163,10 +163,19 @@ function logPollFailure(error: Error | null): void {
  *   Start    — HOLDS its last painted icon on `error`, for the same reason as Stop.
  *
  * So: exactly one key type reports an outage, and it reports it as text, not as a glyph or a
- * `showAlert` (which is a transient overlay and would not survive a multi-tick outage). A
- * fresh key placed while Kimai is unreachable therefore sits on its manifest state 0, which
- * is why state 0 is the idle/normal art for every action. `onKeyDown` never trusts this
- * cache for the start/stop decision — Toggle re-reads the running timesheet from Kimai.
+ * `showAlert` (which is a transient overlay and would not survive a multi-tick outage).
+ * `onKeyDown` never trusts this cache for the start/stop decision — Toggle re-reads the
+ * running timesheet from Kimai.
+ *
+ * A consequence worth knowing: a key placed while Kimai is unreachable never gets a
+ * successful tick, so it sits on its manifest state 0. For Start, Toggle and Current that is
+ * the normal/idle art, which is why index 0 is the normal art in those three. Stop is the
+ * exception — its state 0 is `stop-active`, so a fresh Stop key during an outage reads as
+ * "a timer is running" when the truth is "cannot reach Kimai". That ordering predates this
+ * policy, is relied on by `stop.ts`'s constants, and is deliberately not being reshuffled
+ * here; see the note on {@link GLOBAL_SETTINGS_TIMEOUT_MS} and QA 6.6 for the same wart on
+ * Toggle. If it proves misleading in practice, the fix is a third "unknown" state, not a
+ * reorder.
  *
  * Diagnostics are process-wide and live in `logPollFailure` below: one log line per
  * transition into or out of a failing state, no matter how many keys observed the tick.

@@ -145,6 +145,8 @@ unset TOKEN
 | 5.2 | Start a timer. | Within one poll the key shows the active state. | |
 | 5.3 | Press it. | Timer stops; Current key returns to idle; the Stop key returns to idle. | |
 | 5.4 | Press it with nothing running. | Graceful — an alert or a no-op, not an error state the key gets stuck in. | |
+| 5.5 | **First-tick poll failure** (Stop's version of 6.6). Stop Kimai, then drag a *fresh* Stop key onto the deck. | It sits on the manifest default state — index 0, `stop-active` — i.e. it reads "a timer is running" when the truth is "cannot reach Kimai". Known, and deliberately not fixed in v0.1.0: correcting it means reordering `States`, which would invert the icon on every existing key, or adding a third state. **Confirm the log records the failure.** Record how misleading this feels in practice — it is the input to whether v1.1 adds an "unknown" state. | |
+| 5.6 | Restore Kimai, start a timer, wait for the Stop key to show active. **Then** take Kimai down and press the key. | The key keeps its active icon (it holds its last paint) and the press attempts the stop, alerting when the request fails. It must not grey out and it must not no-op with "nothing running" — a failed poll is not evidence the timer ended. A brand-new Stop key that has never had a successful tick *will* alert, correctly: it has never been told about any timesheet. | |
 
 ## 6. Toggle Timer key
 
