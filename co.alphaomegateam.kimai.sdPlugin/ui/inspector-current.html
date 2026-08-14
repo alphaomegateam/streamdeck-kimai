@@ -32,7 +32,32 @@
         <option value="elapsed">Elapsed</option>
       </sdpi-checkbox-list>
     </sdpi-item>
-    <p class="hint">Each ticked field becomes a line on the key.</p>
+    <p class="hint">Each ticked field starts a new line on the key.</p>
+
+    <!--
+      Stream Deck clips a title line that is too wide for the key instead of wrapping it, and
+      the plugin cannot measure text — how many characters fit depends on the title font size
+      chosen in Stream Deck's own key settings — so the budget has to be the user's to set.
+      Stored as a string like every other textfield; `toCharsPerLine` in `src/logic.ts` is
+      what turns it (or `""`, or a typo) into a usable width.
+
+      `pattern` is here because `sdpi-textfield` v4.0.1 does bind it — along with `maxLength`,
+      `placeholder` and `required` — but on a field that is NOT `required` it produces no
+      visible validation marker, and `type="number"` / `min` are inert on this component. So
+      the hint below promises no marker; it states what actually happens, which is the
+      fallback. `maxlength` is a real cap the component applies to typing.
+    -->
+    <sdpi-item label="Chars per line">
+      <sdpi-textfield setting="charsPerLine" pattern="[0-9]+" placeholder="11" maxlength="3"></sdpi-textfield>
+    </sdpi-item>
+    <p class="hint">
+      How many characters fit on one line of this key. Leave it blank for 11, which suits the
+      default title font — raise it if you shrank the title font in Stream Deck's own key
+      settings, lower it if you enlarged it. Anything that is not a number falls back to 11,
+      and the value is kept between 4 and 40. Names wrap onto as many lines as they need; the
+      elapsed time is never broken up, and the key shows at most 4 lines, ending in … when
+      there was more to show.
+    </p>
 
     <sdpi-item label="When idle">
       <!-- Left blank the plugin shows an em dash. -->

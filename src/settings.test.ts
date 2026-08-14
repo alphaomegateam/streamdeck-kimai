@@ -33,8 +33,15 @@ describe("Property Inspector URL pattern agrees with validateConnection", () => 
 
   it.each(panels)("%s accepts both https:// and HTTPS://", (panel) => {
     const html = readFileSync(join(uiDir, panel), "utf8");
-    const match = /pattern="([^"]+)"/.exec(html);
-    expect(match, `${panel} has no pattern attribute`).not.toBeNull();
+
+    // Target the baseUrl field's own tag, not merely the file's first `pattern=`: other
+    // numeric fields (`pollIntervalSeconds`, and the Current panel's `charsPerLine`) carry
+    // patterns too, and one of them appearing earlier in the markup must not silently point
+    // this assertion at the wrong element.
+    const field = /<sdpi-textfield[^>]*\ssetting="baseUrl"[^>]*>/.exec(html);
+    expect(field, `${panel} has no baseUrl textfield`).not.toBeNull();
+    const match = /pattern="([^"]+)"/.exec(field![0]);
+    expect(match, `${panel} has no pattern attribute on baseUrl`).not.toBeNull();
 
     // The HTML pattern attribute is implicitly anchored to the whole value.
     const re = new RegExp(`^(?:${match![1]})$`, "v");

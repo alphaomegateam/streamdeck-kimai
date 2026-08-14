@@ -102,6 +102,12 @@ Tick which fields you want on the key: customer, project, activity, elapsed. Two
 fit comfortably; four is tight. "When idle" is the text shown when no timer is running — leave it
 blank for a dash.
 
+A name too wide for the key is wrapped onto extra lines rather than clipped. **Chars per line**
+is how many characters you consider a line — 11 by default, which suits the default title font;
+raise it if you shrank the title font in Stream Deck's own key settings, lower it if you enlarged
+it. The elapsed time is never broken up, and the key shows at most four lines, ending in `…` when
+there was more to show.
+
 **3. Add a Start Timer key.** Open its inspector and press **Reload lists**. The Project dropdown
 fills from your Kimai. Pick a project, and the Activity dropdown fills with that project's
 activities. Optionally add a description and tags, which are attached to every timer this key

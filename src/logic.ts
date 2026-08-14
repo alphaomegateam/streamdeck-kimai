@@ -47,16 +47,138 @@ export function toDisplayFields(stored: string[] | DisplayFields | undefined | n
   };
 }
 
-export function formatDisplay(
-  state: ActiveTimerState | null,
-  opts: { fields: DisplayFields; nowMs: number; idleText: string },
-): string {
-  if (!state) return opts.idleText;
+/**
+ * Narrowest width {@link wrapToWidth} will ever wrap at.
+ *
+ * Not a taste call — it is what guarantees termination. At width 0 or below, the hard-break
+ * loop would slice zero characters off an over-long word forever and freeze the plugin
+ * process, so every width lands at 1 or more before any loop sees it.
+ */
+const MIN_WRAP_WIDTH = 1;
+
+/**
+ * Breaks `text` into lines of at most `width` characters, at spaces where it can.
+ *
+ * Stream Deck honours `\n` in a key title but does NOT word-wrap: a line too long for the key
+ * is clipped horizontally, showing only its middle — which is how the customer
+ * `Internal - Alpha Omega Team` rendered as `- Alpha Ome` on a real device. Nothing in the
+ * plugin can measure text (the glyph width depends on the title font size the user chose in
+ * Stream Deck's own settings), so the width is a character budget the user tunes, not a
+ * measurement — see {@link toCharsPerLine}.
+ *
+ * A word longer than `width` is hard-broken rather than left to overflow: it is precisely the
+ * unbreakable single word that the clipping bug makes invisible. Runs of whitespace collapse,
+ * so the result never contains an empty line and empty input yields `[]` — which keeps the
+ * `.filter(Boolean)` in {@link formatDisplay} behaving as it did before wrapping existed.
+ *
+ * `width` is defensive about its input because it originates in a text field: `NaN`, `0` and
+ * negatives clamp to {@link MIN_WRAP_WIDTH}, fractions floor, and an infinite width simply
+ * means "never wrap". Every one of those terminates.
+ */
+export function wrapToWidth(text: string, width: number): string[] {
+  const w = Number.isNaN(width) || width < MIN_WRAP_WIDTH ? MIN_WRAP_WIDTH : Math.floor(width);
+
   const lines: string[] = [];
-  if (opts.fields.customer) lines.push(state.customerName);
-  if (opts.fields.project) lines.push(state.projectName);
-  if (opts.fields.activity) lines.push(state.activityName);
-  if (opts.fields.elapsed) lines.push(elapsedHHMM(state.begin, opts.nowMs));
+  let current = "";
+
+  // `split` on a whitespace run, then skipping empties, is what collapses runs and drops
+  // leading/trailing whitespace in one pass.
+  for (const word of String(text ?? "").split(/\s+/)) {
+    if (!word) continue;
+
+    let rest = word;
+    while (rest.length > w) {
+      // The line in progress can never fit any part of an over-long word, so flush it first.
+      if (current) {
+        lines.push(current);
+        current = "";
+      }
+      lines.push(rest.slice(0, w));
+      rest = rest.slice(w);
+    }
+    if (!rest) continue;
+
+    if (!current) current = rest;
+    else if (current.length + 1 + rest.length <= w) current += ` ${rest}`;
+    else {
+      lines.push(current);
+      current = rest;
+    }
+  }
+
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Most lines a key title may occupy.
+ *
+ * A 72x72 key fits roughly four lines at the default title font size, and a wrapped customer
+ * name can easily produce more than that on its own. Overflow lines are not merely invisible:
+ * they push the elapsed value — the one thing on the key that changes every tick, and the
+ * reason the key exists — off the bottom. Four is the honest capacity, so four is the cap.
+ */
+export const MAX_TITLE_LINES = 4;
+
+/** U+2026 HORIZONTAL ELLIPSIS, marking a title the cap cut short. */
+const ELLIPSIS = "…";
+
+/**
+ * Marks the last line of a truncated title, keeping it inside `width`.
+ *
+ * Appending to a line that is already full would put the title one character over the budget
+ * the user set — the exact overflow this whole change exists to prevent — so a full line
+ * gives up its last character to the ellipsis instead.
+ */
+function markTruncated(lines: string[], width: number | undefined): string[] {
+  if (lines.length === 0) return lines;
+
+  const marked = [...lines];
+  const last = marked[marked.length - 1]!;
+  const w = width ?? Number.POSITIVE_INFINITY;
+  marked[marked.length - 1] =
+    last.length + ELLIPSIS.length <= w ? last + ELLIPSIS : last.slice(0, Math.max(0, w - ELLIPSIS.length)).trimEnd() + ELLIPSIS;
+  return marked;
+}
+
+/** Everything a Current key's title depends on besides the timer itself. */
+export interface DisplayOptions {
+  fields: DisplayFields;
+  nowMs: number;
+  idleText: string;
+  /**
+   * Character budget per line. Omitted means "do not wrap" — the pre-wrapping behaviour,
+   * kept so this stays a pure formatter with no opinion of its own about key geometry. The
+   * action always supplies a width, via {@link toCharsPerLine}, which is where the default
+   * lives (the same division of labour as `pollIntervalMs` and its callers).
+   */
+  charsPerLine?: number;
+}
+
+export function formatDisplay(state: ActiveTimerState | null, opts: DisplayOptions): string {
+  if (!state) return opts.idleText;
+
+  const wrap = (value: string): string[] => {
+    if (!value) return [];
+    return opts.charsPerLine === undefined ? [value] : wrapToWidth(value, opts.charsPerLine);
+  };
+
+  // Only the three NAME fields wrap. Elapsed is `H:MM` — never wider than a few characters,
+  // and breaking it across lines would make the most time-sensitive value on the key harder
+  // to read, not easier.
+  const nameLines: string[] = [];
+  if (opts.fields.customer) nameLines.push(...wrap(state.customerName));
+  if (opts.fields.project) nameLines.push(...wrap(state.projectName));
+  if (opts.fields.activity) nameLines.push(...wrap(state.activityName));
+
+  const elapsed = opts.fields.elapsed ? elapsedHHMM(state.begin, opts.nowMs) : null;
+
+  // Elapsed is reserved a line before the names get to spend the budget, so a long customer
+  // name can never evict the ticking value.
+  const budget = Math.max(0, MAX_TITLE_LINES - (elapsed ? 1 : 0));
+  const kept = nameLines.length > budget ? markTruncated(nameLines.slice(0, budget), opts.charsPerLine) : nameLines;
+
+  const lines = elapsed ? [...kept, elapsed] : kept;
   return lines.filter(Boolean).join("\n") || opts.idleText;
 }
 
@@ -84,7 +206,7 @@ export const OFFLINE_TITLE = "⚠\nOffline";
  */
 export function currentKeyTitle(
   latest: { state: ActiveTimerState | null; error: Error | null } | undefined,
-  opts: { fields: DisplayFields; nowMs: number; idleText: string },
+  opts: DisplayOptions,
 ): string {
   if (latest?.error) return OFFLINE_TITLE;
   return formatDisplay(latest?.state ?? null, opts);
@@ -105,6 +227,39 @@ export function toId(raw: unknown): number | null {
   if (raw == null || (typeof raw === "string" && raw.trim() === "")) return null;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Characters per line assumed when a Current key has not set one.
+ *
+ * Eleven is what a 72x72 key fits at Stream Deck's DEFAULT title font size. It is a starting
+ * point, not a truth: a user who shrinks the title font fits more, which is the entire reason
+ * the value is a setting.
+ */
+export const DEFAULT_CHARS_PER_LINE = 11;
+
+/** Below this a line holds no readable word fragment, only noise. */
+export const MIN_CHARS_PER_LINE = 4;
+
+/** Above this the "wrapping" never fires — no key is that wide at any usable font size. */
+export const MAX_CHARS_PER_LINE = 40;
+
+/**
+ * Coerces the Current key's `charsPerLine` setting, as the Property Inspector stores it.
+ *
+ * R3 again, in the shape {@link toId} and `pollIntervalMs` already use: `sdpi-textfield` hands
+ * its value back as a STRING, and an untouched or cleared field comes back as `""` (or
+ * `null`) rather than `undefined`. Left uncoerced, `""` would reach {@link wrapToWidth} as a
+ * width of `Number("") === 0` and wrap every name one character per line. Anything unusable —
+ * never configured, cleared, or non-numeric — falls back to {@link DEFAULT_CHARS_PER_LINE};
+ * anything usable is clamped, because a width of 1 would be unreadable and 500 would silently
+ * disable wrapping altogether.
+ */
+export function toCharsPerLine(raw: unknown): number {
+  if (raw == null || (typeof raw === "string" && raw.trim() === "")) return DEFAULT_CHARS_PER_LINE;
+  const n = Number(raw);
+  if (Number.isNaN(n)) return DEFAULT_CHARS_PER_LINE;
+  return Math.min(MAX_CHARS_PER_LINE, Math.max(MIN_CHARS_PER_LINE, Math.round(n)));
 }
 
 /**

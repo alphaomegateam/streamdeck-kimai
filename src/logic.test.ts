@@ -3,15 +3,21 @@ import { KimaiHttpError } from "./kimai/client";
 import {
   currentKeyTitle,
   decideToggle,
+  DEFAULT_CHARS_PER_LINE,
   describePingFailure,
   formatDisplay,
   localIsoDateTime,
+  MAX_CHARS_PER_LINE,
+  MAX_TITLE_LINES,
+  MIN_CHARS_PER_LINE,
   OFFLINE_TITLE,
   toActivityItems,
+  toCharsPerLine,
   toDisplayFields,
   toId,
   toProjectItems,
   toTimerKeyConfig,
+  wrapToWidth,
   type DisplayFields,
 } from "./logic";
 
@@ -38,6 +44,145 @@ describe("formatDisplay", () => {
   });
   it("shows idle text when a timer is running but no fields are selected", () => {
     expect(formatDisplay(state, { fields: { customer: false, project: false, activity: false, elapsed: false }, nowMs: now, idleText: "Idle" })).toBe("Idle");
+  });
+});
+
+describe("wrapToWidth", () => {
+  it("breaks at word boundaries", () => {
+    // The real failing case: this reached setTitle as one unbroken line and Stream Deck
+    // clipped it to "- Alpha Ome" on a 72x72 key.
+    expect(wrapToWidth("Internal - Alpha Omega Team", 11)).toEqual(["Internal -", "Alpha Omega", "Team"]);
+  });
+
+  it("keeps a line that is exactly the width", () => {
+    expect(wrapToWidth("Alpha Omega", 11)).toEqual(["Alpha Omega"]);
+    expect(wrapToWidth("Alpha Omega", 10)).toEqual(["Alpha", "Omega"]);
+  });
+
+  it("hard-breaks a single word longer than the width", () => {
+    expect(wrapToWidth("Verylongcustomername", 8)).toEqual(["Verylong", "customer", "name"]);
+  });
+
+  it("hard-breaks an over-long word after flushing the line in progress", () => {
+    expect(wrapToWidth("a Verylongcustomername", 8)).toEqual(["a", "Verylong", "customer", "name"]);
+  });
+
+  it("collapses runs of whitespace and emits no empty lines", () => {
+    expect(wrapToWidth("  Alpha \t\n  Omega  ", 11)).toEqual(["Alpha Omega"]);
+    expect(wrapToWidth("a  b", 1)).toEqual(["a", "b"]);
+  });
+
+  it("returns nothing for empty or whitespace-only input", () => {
+    expect(wrapToWidth("", 11)).toEqual([]);
+    expect(wrapToWidth("   \t ", 11)).toEqual([]);
+  });
+
+  it("terminates on a width that is zero, negative or NaN instead of looping forever", () => {
+    // An infinite loop here would freeze the plugin process, so these are pinned.
+    expect(wrapToWidth("ab", 0)).toEqual(["a", "b"]);
+    expect(wrapToWidth("ab", -5)).toEqual(["a", "b"]);
+    expect(wrapToWidth("ab", Number.NaN)).toEqual(["a", "b"]);
+    expect(wrapToWidth("ab cd", 2.7)).toEqual(["ab", "cd"]);
+  });
+
+  it("treats an unbounded width as no wrapping at all", () => {
+    expect(wrapToWidth("Internal - Alpha Omega Team", Number.POSITIVE_INFINITY)).toEqual(["Internal - Alpha Omega Team"]);
+  });
+});
+
+describe("formatDisplay wrapping", () => {
+  const state = {
+    id: 5,
+    begin: "2026-08-14T09:00:00",
+    customerName: "Internal - Alpha Omega Team",
+    projectName: "Loxo",
+    activityName: "Dev",
+    projectId: 2,
+    activityId: 9,
+  };
+  const now = new Date("2026-08-14T10:30:00").getTime();
+  const only = (f: Partial<DisplayFields>): DisplayFields => ({ customer: false, project: false, activity: false, elapsed: false, ...f });
+
+  it("wraps the customer name to the requested width", () => {
+    expect(formatDisplay(state, { fields: only({ customer: true, elapsed: true }), nowMs: now, idleText: "—", charsPerLine: 11 }))
+      .toBe("Internal -\nAlpha Omega\nTeam\n1:30");
+  });
+
+  it("does not wrap the elapsed value", () => {
+    // Width 2 would shred "1:30" into three lines if it were wrapped like a name.
+    expect(formatDisplay(state, { fields: only({ elapsed: true }), nowMs: now, idleText: "—", charsPerLine: 2 })).toBe("1:30");
+  });
+
+  it("wraps every name field but keeps the field order", () => {
+    expect(formatDisplay(state, { fields: only({ project: true, activity: true }), nowMs: now, idleText: "—", charsPerLine: 3 }))
+      .toBe("Lox\no\nDev");
+  });
+
+  it("caps the total lines and keeps elapsed, marking what it cut", () => {
+    // Customer alone wraps to three lines; project would be a fourth, which would push the
+    // ticking elapsed value off the key.
+    expect(formatDisplay(state, { fields: only({ customer: true, project: true, elapsed: true }), nowMs: now, idleText: "—", charsPerLine: 11 }))
+      .toBe("Internal -\nAlpha Omega\nTeam…\n1:30");
+  });
+
+  it("never emits more than the cap", () => {
+    const long = { ...state, customerName: "Internal - Alpha Omega Team Of Chicago Illinois" };
+    const title = formatDisplay(long, { fields: { customer: true, project: true, activity: true, elapsed: true }, nowMs: now, idleText: "—", charsPerLine: 11 });
+    expect(title.split("\n")).toHaveLength(MAX_TITLE_LINES);
+    expect(title.endsWith("\n1:30")).toBe(true);
+    expect(title).toContain("…");
+  });
+
+  it("keeps the truncated line inside the width when it is already full", () => {
+    const long = { ...state, customerName: "Internal - Alpha Omegaa Beta Gammaaa Tail" };
+    // The third line is exactly 12 wide, so the ellipsis has to replace its last character
+    // rather than push the line one character over the budget.
+    expect(formatDisplay(long, { fields: only({ customer: true, elapsed: true }), nowMs: now, idleText: "—", charsPerLine: 12 }))
+      .toBe("Internal -\nAlpha Omegaa\nBeta Gammaa…\n1:30");
+  });
+
+  it("still falls back to the idle text when no field is selected", () => {
+    expect(formatDisplay(state, { fields: only({}), nowMs: now, idleText: "Idle", charsPerLine: 11 })).toBe("Idle");
+  });
+
+  it("leaves the title unwrapped when no width is supplied", () => {
+    expect(formatDisplay(state, { fields: only({ customer: true, elapsed: true }), nowMs: now, idleText: "—" }))
+      .toBe("Internal - Alpha Omega Team\n1:30");
+  });
+});
+
+describe("toCharsPerLine", () => {
+  it("defaults when the setting has never been touched or was cleared", () => {
+    expect(toCharsPerLine(undefined)).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine(null)).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine("")).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine("   ")).toBe(DEFAULT_CHARS_PER_LINE);
+  });
+
+  it("defaults on non-numeric input", () => {
+    expect(toCharsPerLine("wide")).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine("12px")).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine(Number.NaN)).toBe(DEFAULT_CHARS_PER_LINE);
+    expect(toCharsPerLine({})).toBe(DEFAULT_CHARS_PER_LINE);
+  });
+
+  it("accepts the string the Property Inspector actually stores", () => {
+    expect(toCharsPerLine("14")).toBe(14);
+    expect(toCharsPerLine(14)).toBe(14);
+    expect(toCharsPerLine(" 14 ")).toBe(14);
+    expect(toCharsPerLine("14.6")).toBe(15);
+  });
+
+  it("clamps to a usable range", () => {
+    expect(toCharsPerLine("1")).toBe(MIN_CHARS_PER_LINE);
+    expect(toCharsPerLine("0")).toBe(MIN_CHARS_PER_LINE);
+    expect(toCharsPerLine("-8")).toBe(MIN_CHARS_PER_LINE);
+    expect(toCharsPerLine("500")).toBe(MAX_CHARS_PER_LINE);
+    expect(toCharsPerLine(Number.POSITIVE_INFINITY)).toBe(MAX_CHARS_PER_LINE);
+  });
+
+  it("defaults to a width the default title font actually fits", () => {
+    expect(DEFAULT_CHARS_PER_LINE).toBe(11);
   });
 });
 

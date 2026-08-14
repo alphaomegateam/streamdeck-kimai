@@ -8,7 +8,7 @@ import {
 } from "@elgato/streamdeck";
 import type { JsonValue } from "@elgato/utils";
 import type { ActiveTimerState } from "../kimai/types";
-import { currentKeyTitle, toDisplayFields, type DisplayFields } from "../logic";
+import { currentKeyTitle, toCharsPerLine, toDisplayFields, type DisplayFields } from "../logic";
 import { handlePiMessage, PollerSubscriptions } from "../runtime";
 
 /**
@@ -27,6 +27,8 @@ type CurrentSettings = {
   /** May be a `DisplayFields`-shaped object OR the string array Task 12's checkbox list stores; see {@link toDisplayFields}. */
   fields?: Record<string, boolean> | string[];
   idleText?: string;
+  /** Number in the type, string in practice — see {@link toCharsPerLine}. */
+  charsPerLine?: number | string;
 };
 
 /**
@@ -93,9 +95,10 @@ export class CurrentTimerAction extends SingletonAction<CurrentSettings> {
     const settings = this.#settings.get(id) ?? {};
     const fields = toDisplayFields(settings.fields as string[] | DisplayFields | undefined);
     const idleText = settings.idleText ?? "—";
+    const charsPerLine = toCharsPerLine(settings.charsPerLine);
 
     // Elapsed must be recomputed from `begin` on every tick (spec §7.3), so `nowMs` is
     // captured fresh here rather than at `onWillAppear` time.
-    void actionRef.setTitle(currentKeyTitle(this.#latest.get(id), { fields, nowMs: Date.now(), idleText }));
+    void actionRef.setTitle(currentKeyTitle(this.#latest.get(id), { fields, nowMs: Date.now(), idleText, charsPerLine }));
   }
 }
