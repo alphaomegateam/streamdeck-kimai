@@ -147,6 +147,33 @@ function logPollFailure(error: Error | null): void {
   loggedPollFailure = current;
 }
 
+/*
+ * ── Poll-failure policy, in one place ────────────────────────────────────────────────────
+ *
+ * A failed tick emits `(null, error)`. `state === null` therefore means EITHER "no timer is
+ * running" OR "the poll failed", and every subscriber must choose which of those it renders.
+ * The four actions do not choose the same thing, deliberately:
+ *
+ *   Current  — renders a persistent `⚠ Offline` title on `error`. It owns the key's title,
+ *              so it is the one action with a surface on which to say "I don't know".
+ *   Stop     — HOLDS its last painted state and its cached timesheet on `error`. Its two
+ *              manifest states are both positive claims ("running" / "nothing running");
+ *              greying the key would assert the second one on no evidence.
+ *   Toggle   — HOLDS its last painted icon on `error`, for the same reason as Stop.
+ *   Start    — HOLDS its last painted icon on `error`, for the same reason as Stop.
+ *
+ * So: exactly one key type reports an outage, and it reports it as text, not as a glyph or a
+ * `showAlert` (which is a transient overlay and would not survive a multi-tick outage). A
+ * fresh key placed while Kimai is unreachable therefore sits on its manifest state 0, which
+ * is why state 0 is the idle/normal art for every action. `onKeyDown` never trusts this
+ * cache for the start/stop decision — Toggle re-reads the running timesheet from Kimai.
+ *
+ * Diagnostics are process-wide and live in `logPollFailure` below: one log line per
+ * transition into or out of a failing state, no matter how many keys observed the tick.
+ * Actions must NOT add their own per-tick poll logging.
+ * ─────────────────────────────────────────────────────────────────────────────────────────
+ */
+
 /**
  * Per-action-instance poller subscriptions for a `SingletonAction`.
  *
@@ -214,11 +241,12 @@ export function nowLocalIso(): string {
 /**
  * Starts a timer for a configured Start/Toggle key, first stopping `activeToStop`.
  *
- * Shared by both key actions so the stop-then-start sequence exists once: Start passes the
- * running timesheet only when its `stopRunningFirst` setting is on, Toggle always passes it
- * (spec §7.4 — a Toggle key that is not already running replaces whatever is). Both have
- * already fetched the running timesheet by the time they call this, so it does no lookup of
- * its own and issues no redundant request.
+ * Shared by both key actions so the stop-then-start sequence exists once. Each passes the
+ * running timesheet only when its own `stopRunningFirst` setting is on — spec §6.2 lists the
+ * setting under "Start / Toggle" and §7.4 stops the other timer *if `stopRunningFirst`* — so
+ * neither key type closes a timesheet the user did not ask it to close. Both have already
+ * fetched the running timesheet by the time they call this, so it does no lookup of its own
+ * and issues no redundant request.
  */
 export async function startConfiguredTimer(
   client: KimaiClient,

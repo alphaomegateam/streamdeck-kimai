@@ -31,7 +31,15 @@ export class StopTimerAction extends SingletonAction {
 
   override async onWillAppear(ev: WillAppearEvent): Promise<void> {
     const id = ev.action.id;
-    await this.#subscriptions.attach(id, (state) => {
+    await this.#subscriptions.attach(id, (state, error) => {
+      // Poll-failure policy — see the block above `PollerSubscriptions` in `runtime.ts`.
+      // A failed poll emits `(null, error)`, which is indistinguishable from a genuine idle
+      // by `state` alone. Painting `stop-idle` here would assert "nothing is running" — and
+      // would also drop `#latest` to null, so pressing the key during an outage would alert
+      // "nothing to stop" instead of attempting the stop. Hold both the icon and the cached
+      // timesheet until a tick succeeds.
+      if (error) return;
+
       this.#latest.set(id, state);
       // `WillAppearEvent.action` is `DialAction | KeyAction`; `setState` is a `KeyAction` member.
       if (ev.action.isKey()) {

@@ -137,8 +137,8 @@ unset TOKEN
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 7.1 | Replace the token with garbage. | Keys show an alert; the log records the failure **once** on entering the failed state, not once per poll. | |
-| 7.2 | Keep watching for a minute. | The poller backs off — poll frequency drops rather than hammering the server. | |
+| 7.1 | Replace the token with garbage. | **Only the Current Timer key changes**: its title becomes `⚠` above `Offline`. Stop, Start and Toggle keep whatever icon they last painted and do **not** grey out or flash an alert — a failed poll is not evidence that no timer is running (the policy is written out above `PollerSubscriptions` in `src/runtime.ts`). The log records the failure **once** on entering the failed state, not once per poll. | |
+| 7.2 | Keep watching for a minute, with a request-level view of Kimai open — its web-server/reverse-proxy access log (`tail -f`) or a proxy such as `mitmproxy`. | Requests to `/api/timesheets/active` get further apart: roughly 6 s, then 12 s, then 24 s, then every 30 s. The plugin log is *not* a way to see this — failures log once per transition and successes never log, so there is nothing to watch there. If you have no access to the server's log, skip this: the arithmetic is pinned by `src/state/poller.test.ts` ("backs off … and caps at 30s"). | |
 | 7.3 | Restore the correct token. | Keys recover without a plugin restart. | |
 | 7.4 | Press **Reload lists** with a garbage token. | Within ~6 s both hints read "Couldn't reach Kimai…" and the lists empty. No spinner, no frozen panel. | |
 | 7.5 | Fix the token, press Reload. | Lists come back. | |

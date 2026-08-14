@@ -92,10 +92,13 @@ export class ToggleTimerAction extends SingletonAction<TimerKeySettings> {
       if (active !== null && decideToggle(active, cfg) === "stop") {
         await client.stop(active.id);
       } else {
-        // Spec §7.4: not our timer, so replace whatever is running (if anything). A Toggle
-        // key always stops the other timer first — `stopRunningFirst` is a Start-key setting
-        // and is deliberately not consulted here.
-        await startConfiguredTimer(client, cfg, active);
+        // Not this key's timer, so start ours. Spec §6.2 lists `stopRunningFirst` under
+        // "Start / Toggle" and §7.4 stops the other timer *if `stopRunningFirst`* — so the
+        // setting is honored here exactly as it is on a Start key. It defaults ON, which is
+        // the usual quick-switch intent; with it OFF on a Kimai that permits concurrent
+        // timers, pressing this key adds a timer instead of silently closing the user's
+        // other timesheet.
+        await startConfiguredTimer(client, cfg, cfg.stopRunningFirst ? active : null);
       }
 
       // Repaint this and every other subscribed key now rather than after the next tick.

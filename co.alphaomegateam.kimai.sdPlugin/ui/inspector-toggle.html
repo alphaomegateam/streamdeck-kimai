@@ -10,10 +10,9 @@
   </head>
   <body>
     <!--
-      Identical to the Start inspector except for `stopRunningFirst`, which is deliberately
-      ABSENT here. Spec §7.4: a Toggle key that is not already running always replaces
-      whatever timer is, and `toggle.ts` never reads the setting — so offering the checkbox
-      would be an inert control that lies about what the key does.
+      Configured exactly like the Start inspector, `stopRunningFirst` included: spec §6.2
+      lists that setting under "Start / Toggle", and §7.4 stops the other running timer *if
+      `stopRunningFirst`*. `toggle.ts` reads it on the start branch of the toggle.
 
       Project and Activity are filled at runtime by kimai-pi.js; see inspector-start.html for
       why they carry no `datasource` attribute.
@@ -33,6 +32,20 @@
     </sdpi-item>
     <sdpi-item label="Tags">
       <sdpi-textfield setting="tags" placeholder="Optional, comma separated"></sdpi-textfield>
+    </sdpi-item>
+
+    <!--
+      Spec §6.2/§9: `stopRunningFirst` defaults ON, and `toTimerKeyConfig` treats "never
+      stored" as ON, so `default="true"` makes the box render checked before the user has
+      touched it. Only an explicit uncheck stores `false`. Applies to the branch where this
+      key STARTS its timer; pressing it while its own timer runs always stops that timer.
+    -->
+    <sdpi-item label="Before starting">
+      <sdpi-checkbox
+        setting="stopRunningFirst"
+        default="true"
+        label="Stop the running timer"
+      ></sdpi-checkbox>
     </sdpi-item>
 
     <sdpi-item>
