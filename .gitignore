@@ -1,0 +1,5 @@
+node_modules/
+co.alphaomegateam.kimai.sdPlugin/bin/
+co.alphaomegateam.kimai.sdPlugin/logs/
+*.streamDeckPlugin
+.DS_Store

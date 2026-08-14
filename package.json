@@ -1,0 +1,29 @@
+{
+  "name": "streamdeck-kimai",
+  "version": "0.1.0",
+  "description": "Control and view Kimai time-tracking timers from an Elgato Stream Deck.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Alpha Omega Team",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c -w",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^2.1.0"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.7.0",
+    "@rollup/plugin-commonjs": "^28.0.0",
+    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-typescript": "^12.0.0",
+    "@types/node": "^24.0.0",
+    "rollup": "^4.0.0",
+    "tslib": "^2.6.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.0.0"
+  }
+}
