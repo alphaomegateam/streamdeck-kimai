@@ -22,7 +22,10 @@
       "UUID": "co.alphaomegateam.kimai.start",
       "Icon": "imgs/actions/start",
       "PropertyInspectorPath": "ui/inspector-start.html",
-      "States": [{ "Image": "imgs/actions/start", "TitleAlignment": "bottom" }]
+      "States": [
+        { "Image": "imgs/actions/start", "TitleAlignment": "bottom" },
+        { "Image": "imgs/actions/start-running", "TitleAlignment": "bottom" }
+      ]
     },
     {
       "Name": "Stop Timer",
