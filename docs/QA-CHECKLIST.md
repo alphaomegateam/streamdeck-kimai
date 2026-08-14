@@ -187,7 +187,7 @@ grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ;
 | 8.1 | Set Refresh to `1`. Restart the plugin. | Keys update about once a second. | |
 | 8.2 | Set Refresh to `0`. Restart the plugin. | Treated as the 1 s floor, not zero. Keys keep updating. | |
 | 8.3 | Set Refresh to blank. Restart the plugin. | Treated as the 3 s default. Keys keep updating. | |
-| 8.4 | **Type `abc`** into Refresh. | The field shows the invalid marker immediately (a digits `pattern`). It is still *stored* — sdpi-components marks, it does not block — so restart the plugin and confirm the fallback still holds: 3 s default, **key keeps updating**. A non-numeric entry must never stop the poller. | |
+| 8.4 | **Type `abc`** into Refresh. | The panel accepts it with **no visible complaint** — the field has a digits `pattern`, but it is deliberately not `required` (blank must stay legal), and sdpi-components v4.0.1 only styles `input:required:invalid`, so a pattern mismatch here never renders any marker. The value is still *stored* as typed. Restart the plugin and confirm the fallback holds: 3 s default, **key keeps updating**. A non-numeric entry must never stop the poller. | |
 | 8.5 | Change Refresh *without* restarting. | **The old interval stays in effect.** This is a known v1 limitation — the poller captures its interval at construction. Confirm the behavior, and confirm the README documents it. | |
 
 ## 9. Property Inspector layout in the real panel chrome

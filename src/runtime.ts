@@ -173,9 +173,8 @@ function logPollFailure(error: Error | null): void {
  * exception — its state 0 is `stop-active`, so a fresh Stop key during an outage reads as
  * "a timer is running" when the truth is "cannot reach Kimai". That ordering predates this
  * policy, is relied on by `stop.ts`'s constants, and is deliberately not being reshuffled
- * here; see the note on {@link GLOBAL_SETTINGS_TIMEOUT_MS} and QA 6.6 for the same wart on
- * Toggle. If it proves misleading in practice, the fix is a third "unknown" state, not a
- * reorder.
+ * here; see QA 6.6 for the same wart on Toggle. If it proves misleading in practice, the fix
+ * is a third "unknown" state, not a reorder.
  *
  * Diagnostics are process-wide and live in `logPollFailure` below: one log line per
  * transition into or out of a failing state, no matter how many keys observed the tick.

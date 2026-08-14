@@ -47,16 +47,20 @@
     </sdpi-item>
     <sdpi-item label="Refresh (s)">
       <!--
-        Left blank the plugin uses 3 seconds; anything under 1 is raised to 1.
+        Left blank, or set to anything non-numeric, the plugin uses 3 seconds; anything under
+        1 is raised to 1.
 
         `pattern` — not `type="number"` / `min="1"`. sdpi-components v4.0.1's `sdpi-textfield`
         binds only `pattern`, `maxlength`, `placeholder` and `required` to attributes; `type`
         is an internal field (that is how `sdpi-password` is built) and there is no `min` at
         all, so `type="number" min="1"` on this element would do precisely nothing. A digits
         pattern is the mechanism the panel actually has, and it is the same one the URL field
-        above uses. Empty stays valid — an untouched field must not read as an error — which
-        matches the plugin: blank means 3 s. `0` is allowed through and floored to 1 s rather
-        than flagged, so the marker never contradicts what the key does.
+        above uses. Unlike the URL field, this one is deliberately NOT `required` — a blank
+        value is legal and means "use the 3 s default" — and sdpi-components v4.0.1 only
+        styles `input:required:invalid`, so a `pattern` mismatch on this field never renders
+        any visible marker: `abc`, `0`, and blank are all accepted and stored with no visual
+        complaint. The plugin floors `0` to 1 s and falls back to the 3 s default for anything
+        non-numeric when it reads the setting (see `src/settings.test.ts`).
       -->
       <sdpi-textfield setting="pollIntervalSeconds" global pattern="[0-9]+" placeholder="3"></sdpi-textfield>
     </sdpi-item>

@@ -15,9 +15,12 @@ import typescript from "@rollup/plugin-typescript";
  * entry here, so adding a dependency cannot silently drop its notice.
  *
  * Derived from the bundle itself, not from `package.json`: `package-lock.json` lists plenty
- * of packages that are dev-only or tree-shaken away. To re-derive by hand:
+ * of packages that are dev-only or tree-shaken away. To re-derive by hand (`require()` on a
+ * `.js.map` file throws — Node picks the CJS loader off the extension and it is not JSON —
+ * so this reads and parses it explicitly):
  *
- *   node -e "const m=require('./co.alphaomegateam.kimai.sdPlugin/bin/plugin.js.map'); \
+ *   node -e "const fs=require('fs'); \
+ *     const m=JSON.parse(fs.readFileSync('./co.alphaomegateam.kimai.sdPlugin/bin/plugin.js.map', 'utf8')); \
  *     console.log([...new Set(m.sources.filter(s=>s.includes('node_modules/')) \
  *       .map(s=>{const p=s.split('node_modules/').pop().split('/'); \
  *       return p[0][0]==='@'?p[0]+'/'+p[1]:p[0];}))].sort().join('\n'))"
