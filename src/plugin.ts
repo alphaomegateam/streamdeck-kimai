@@ -1,6 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { StopTimerAction } from "./actions/stop";
-import { applyGlobalSettings, refreshConnection, type GlobalSettings } from "./runtime";
+import { applyGlobalSettings, refreshConnection } from "./runtime";
+import type { GlobalSettings } from "./settings";
 // (Start / Current / Toggle actions are registered here in later tasks.)
 
 // Keep the cached connection in step with the Property Inspector. This reads the event
