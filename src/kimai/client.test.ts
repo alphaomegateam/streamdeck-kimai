@@ -77,3 +77,26 @@ describe("KimaiClient list methods", () => {
     expect(await c.ping()).toBe(false);
   });
 });
+
+describe("KimaiClient write methods", () => {
+  it("start POSTs /api/timesheets with begin+project+activity, no end", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ id: 7, begin: "2026-08-14T10:00:00", project: { id: 2, name: "Loxo" }, activity: { id: 9, name: "Dev" } }), { status: 200 }));
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    await c.start({ project: 2, activity: 9, begin: "2026-08-14T10:00:00" });
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe("https://t.example.com/api/timesheets");
+    expect(init.method).toBe("POST");
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({ project: 2, activity: 9, begin: "2026-08-14T10:00:00" });
+    expect(body.end).toBeUndefined();
+  });
+
+  it("stop PATCHes /api/timesheets/{id}/stop", async () => {
+    const f = vi.fn(async () => new Response(null, { status: 204 }));
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    await c.stop(7);
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe("https://t.example.com/api/timesheets/7/stop");
+    expect(init.method).toBe("PATCH");
+  });
+});

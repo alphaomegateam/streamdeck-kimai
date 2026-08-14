@@ -47,4 +47,15 @@ export class KimaiClient {
       return false;
     }
   }
+
+  start(input: { project: number; activity: number; begin: string; description?: string; tags?: string }): Promise<KimaiActiveTimesheet> {
+    return this.request<KimaiActiveTimesheet>("/api/timesheets", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  async stop(id: number): Promise<void> {
+    await this.request<void>(`/api/timesheets/${id}/stop`, { method: "PATCH" });
+  }
 }
