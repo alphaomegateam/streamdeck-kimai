@@ -22,4 +22,7 @@ describe("formatDisplay", () => {
   it("shows idle text when nothing runs", () => {
     expect(formatDisplay(null, { fields: { customer: true, project: false, activity: false, elapsed: true }, nowMs: now, idleText: "Idle" })).toBe("Idle");
   });
+  it("shows idle text when a timer is running but no fields are selected", () => {
+    expect(formatDisplay(state, { fields: { customer: false, project: false, activity: false, elapsed: false }, nowMs: now, idleText: "Idle" })).toBe("Idle");
+  });
 });

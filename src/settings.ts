@@ -19,6 +19,13 @@ export function makeClient(c: ConnectionSettings | undefined, fetchImpl?: typeof
 }
 
 export function pollIntervalMs(c: ConnectionSettings | undefined): number {
-  const secs = Number(c?.pollIntervalSeconds);
-  return Math.max(1000, (Number.isFinite(secs) ? secs : 3) * 1000);
+  // The declared type is `number`, but Property Inspector fields actually hand back
+  // strings, and an untouched/cleared numeric field comes back as "" (or null) rather
+  // than undefined. Widen to `unknown` so the runtime-shape check below is legal, since
+  // Number("") and Number(null) are both 0 — finite — and would otherwise fall through
+  // to the 1000ms floor instead of the 3000ms default.
+  const raw: unknown = c?.pollIntervalSeconds;
+  const n = raw === "" || raw == null ? NaN : Number(raw);
+  const secs = Number.isFinite(n) ? n : 3;
+  return Math.max(1000, secs * 1000);
 }

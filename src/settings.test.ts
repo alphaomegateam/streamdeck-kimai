@@ -29,4 +29,12 @@ describe("makeClient / pollIntervalMs", () => {
       pollIntervalMs({ baseUrl: "https://x", apiToken: "t", pollIntervalSeconds: "10" as unknown as number }),
     ).toBe(10000);
   });
+  it("defaults to 3000 for an untouched Property Inspector field (empty string or null)", () => {
+    expect(
+      pollIntervalMs({ baseUrl: "https://x", apiToken: "t", pollIntervalSeconds: "" as unknown as number }),
+    ).toBe(3000);
+    expect(
+      pollIntervalMs({ baseUrl: "https://x", apiToken: "t", pollIntervalSeconds: null as unknown as number }),
+    ).toBe(3000);
+  });
 });

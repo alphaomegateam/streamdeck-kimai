@@ -54,8 +54,7 @@ describe("ActiveTimerPoller.stop", () => {
       ),
     };
     const p = new ActiveTimerPoller(() => client as never, { intervalMs: 5 });
-    const seen: unknown[] = [];
-    const un = p.subscribe((s) => seen.push(s)); // starts the loop; tickOnce is now in-flight, awaiting getActive()
+    const un = p.subscribe(() => {}); // starts the loop; tickOnce is now in-flight, awaiting getActive()
 
     // At this point the loop is suspended inside `await this.tickOnce()` -> `await client.getActive()`,
     // so this.timer is still null. A naive stop() (checking only `this.timer`) would be a no-op here.
