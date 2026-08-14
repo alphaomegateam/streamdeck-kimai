@@ -47,11 +47,23 @@ npx streamdeck link co.alphaomegateam.kimai.sdPlugin
 npx streamdeck restart co.alphaomegateam.kimai
 ```
 
-Plugin logs land in `co.alphaomegateam.kimai.sdPlugin/logs/`. Keep a tail open:
+**Logs land next to whichever copy of the plugin is running**, because the SDK writes them
+relative to the plugin process's own working directory. The two builds therefore log to two
+different places, and looking in the wrong one reads as "no log file created":
 
 ```bash
+# Packed install (sections 1, and any check on the installed artifact) — macOS
+tail -f ~/Library/Application\ Support/com.elgato.StreamDeck/Plugins/co.alphaomegateam.kimai.sdPlugin/logs/*.log
+
+# Linked dev build (sections 2-10, after you re-link)
 tail -f co.alphaomegateam.kimai.sdPlugin/logs/*.log
 ```
+
+On Windows the packed install lives under `%APPDATA%\Elgato\StreamDeck\Plugins\`.
+
+An empty or absent log directory for the packed build is itself a finding — the SDK creates the
+file as the plugin process starts, so nothing there means the process never got that far. Check
+1.2 depends on reading the right file.
 
 ---
 
@@ -63,7 +75,7 @@ nothing to do with the behavior being tested.
 | # | Check | Expected | Result |
 |---|---|---|---|
 | 1.1 | Install the `.streamDeckPlugin` by double-clicking it. | Stream Deck accepts it and "Kimai Timers" appears in the actions list with four actions. | |
-| 1.2 | Immediately check the log directory for the installed plugin. | No `ERR_MODULE_NOT_FOUND`, no `Cannot use import statement outside a module`, no uncaught exception at startup. | |
+| 1.2 | Immediately check the log directory **for the installed plugin** — the packed path in Setup, not the repo. | No `ERR_MODULE_NOT_FOUND`, no `Cannot use import statement outside a module`, no uncaught exception at startup. A lone `Kimai polling failed: No Kimai connection configured.` is the expected line before credentials are entered, and a good sign: it proves the process started, the module graph loaded, and poll failures are being logged at all. Exactly one such line, not one per poll. | |
 | 1.3 | Open any Property Inspector panel. | Fields render as **styled controls** — labelled rows, a real text box, a real dropdown. If you see raw unstyled text or a blank panel, `ui/lib/sdpi-components.js` did not ship. **This fails silently**: the component loader throws nothing you will see without devtools. | |
 | 1.4 | Right-click inside the Property Inspector → Inspect (devtools), Console tab. | No red errors, in particular no 404 for `lib/sdpi-components.js`. | |
 | 1.5 | **Offline render.** Disconnect the machine from the network entirely. Close and reopen each of the four panels. | Every panel still renders fully styled. This is the real proof of the no-CDN requirement — a CDN reference would degrade to unstyled controls here and nowhere else. | |
