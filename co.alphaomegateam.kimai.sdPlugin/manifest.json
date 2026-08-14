@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Kimai Timers",
+  "Version": "0.1.0.0",
+  "Author": "Alpha Omega Team",
+  "UUID": "co.alphaomegateam.kimai",
+  "Icon": "imgs/plugin/category",
+  "Description": "Start, stop, toggle, and view Kimai time-tracking timers.",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [
+    { "Platform": "mac", "MinimumVersion": "13" },
+    { "Platform": "windows", "MinimumVersion": "10" }
+  ],
+  "Nodejs": { "Version": "24", "Debug": "enabled" },
+  "CodePath": "bin/plugin.js",
+  "Category": "Kimai Timers",
+  "CategoryIcon": "imgs/plugin/category",
+  "Actions": [
+    {
+      "Name": "Start Timer",
+      "UUID": "co.alphaomegateam.kimai.start",
+      "Icon": "imgs/actions/start",
+      "PropertyInspectorPath": "ui/inspector-start.html",
+      "States": [{ "Image": "imgs/actions/start", "TitleAlignment": "bottom" }]
+    },
+    {
+      "Name": "Stop Timer",
+      "UUID": "co.alphaomegateam.kimai.stop",
+      "Icon": "imgs/actions/stop",
+      "PropertyInspectorPath": "ui/inspector-connection.html",
+      "States": [
+        { "Image": "imgs/actions/stop-active" },
+        { "Image": "imgs/actions/stop-idle" }
+      ]
+    },
+    {
+      "Name": "Current Timer",
+      "UUID": "co.alphaomegateam.kimai.current",
+      "Icon": "imgs/actions/current",
+      "PropertyInspectorPath": "ui/inspector-current.html",
+      "States": [{ "Image": "imgs/actions/current", "TitleAlignment": "middle" }]
+    },
+    {
+      "Name": "Toggle Timer",
+      "UUID": "co.alphaomegateam.kimai.toggle",
+      "Icon": "imgs/actions/toggle",
+      "PropertyInspectorPath": "ui/inspector-toggle.html",
+      "States": [
+        { "Image": "imgs/actions/toggle-idle" },
+        { "Image": "imgs/actions/toggle-running" }
+      ]
+    }
+  ]
+}
