@@ -18,17 +18,34 @@ start and stop timers, and those become real timesheet entries.
 Two profiles help: one with no credentials entered, one fully configured. The unconfigured
 profile is the only way to test the first-run path more than once.
 
+**Section 1 runs against the packed build, so build the archive first — it is not a by-product
+of `link`.** Start here:
+
 ```bash
 npm test
 npm run build
+npx streamdeck pack co.alphaomegateam.kimai.sdPlugin --force
+git checkout -- co.alphaomegateam.kimai.sdPlugin/manifest.json   # pack reformats it in place
+```
+
+That writes `co.alphaomegateam.kimai.streamDeckPlugin` in the repo root (gitignored). Double-click
+it to install, then do **section 1**.
+
+Do not `link` before section 1. A linked build resolves files straight out of your source tree,
+so it cannot fail the way a bad archive fails — it will happily render panels whose assets never
+shipped. If you have already linked, unlink before installing the archive:
+
+```bash
+npx streamdeck unlink co.alphaomegateam.kimai.sdPlugin
+```
+
+Once section 1 passes, the linked build is the faster loop for sections 2–10, since a code change
+needs only a restart rather than a repack:
+
+```bash
 npx streamdeck link co.alphaomegateam.kimai.sdPlugin
 npx streamdeck restart co.alphaomegateam.kimai
 ```
-
-To test the packaged artifact rather than the linked source, unlink first, then double-click the
-`.streamDeckPlugin` produced by `npx streamdeck pack co.alphaomegateam.kimai.sdPlugin`. **Do
-section 1 against the packed build**, not the linked one — the linked build cannot detect the
-packaging faults it is looking for.
 
 Plugin logs land in `co.alphaomegateam.kimai.sdPlugin/logs/`. Keep a tail open:
 
