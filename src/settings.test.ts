@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { validateConnection, makeClient, pollIntervalMs, toConnection } from "./settings";
 
 describe("validateConnection", () => {
@@ -10,6 +13,36 @@ describe("validateConnection", () => {
   });
   it("passes a complete config", () => {
     expect(validateConnection({ baseUrl: "https://x", apiToken: "t", pollIntervalSeconds: 3 })).toBeNull();
+  });
+  it("accepts an uppercase scheme", () => {
+    // WHATWG URL parsing lowercases the scheme, so HTTPS://host fetches fine.
+    expect(validateConnection({ baseUrl: "HTTPS://x", apiToken: "t", pollIntervalSeconds: 3 })).toBeNull();
+  });
+});
+
+describe("Property Inspector URL pattern agrees with validateConnection", () => {
+  // The four panels carry an HTML `pattern` on the base-URL field. The attribute has no
+  // case-insensitive flag, so a plain `https://.+` marks HTTPS://host invalid in the UI
+  // while the plugin happily accepts it. This locks the two checks together.
+  const uiDir = fileURLToPath(new URL("../co.alphaomegateam.kimai.sdPlugin/ui/", import.meta.url));
+  const panels = readdirSync(uiDir).filter((f) => f.startsWith("inspector-") && f.endsWith(".html"));
+
+  it("finds all four inspector panels", () => {
+    expect(panels).toHaveLength(4);
+  });
+
+  it.each(panels)("%s accepts both https:// and HTTPS://", (panel) => {
+    const html = readFileSync(join(uiDir, panel), "utf8");
+    const match = /pattern="([^"]+)"/.exec(html);
+    expect(match, `${panel} has no pattern attribute`).not.toBeNull();
+
+    // The HTML pattern attribute is implicitly anchored to the whole value.
+    const re = new RegExp(`^(?:${match![1]})$`, "v");
+    for (const url of ["https://kimai.example.com", "HTTPS://kimai.example.com"]) {
+      expect(re.test(url), `${panel} rejects ${url}`).toBe(true);
+      expect(validateConnection({ baseUrl: url, apiToken: "t", pollIntervalSeconds: 3 })).toBeNull();
+    }
+    expect(re.test("http://kimai.example.com"), `${panel} accepts plain http`).toBe(false);
   });
 });
 

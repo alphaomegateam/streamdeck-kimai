@@ -25,13 +25,19 @@
       That is R4, and it is what `toConnection` in `src/settings.ts` reads. sdpi-components
       treats a dotted `setting` as a path, so a nested `connection.baseUrl` would store a
       shape the plugin deliberately ignores.
+
+      The URL `pattern` spells the scheme as a character class because the HTML `pattern`
+      attribute has no case-insensitive flag, while `validateConnection` in `src/settings.ts`
+      tests `/^https:\/\//i`. A plain `https://.+` would flag `HTTPS://host` as invalid even
+      though the plugin accepts it (WHATWG URL parsing lowercases the scheme, so it fetches
+      fine). The two checks must agree; this is how they do.
     -->
     <sdpi-item label="Kimai URL">
       <sdpi-textfield
         setting="baseUrl"
         global
         required
-        pattern="https://.+"
+        pattern="[Hh][Tt][Tt][Pp][Ss]://.+"
         placeholder="https://kimai.example.com"
       ></sdpi-textfield>
     </sdpi-item>

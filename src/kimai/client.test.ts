@@ -59,11 +59,21 @@ describe("KimaiClient list methods", () => {
     expect(projects[0].name).toBe("Loxo");
   });
 
-  it("listActivities filters by project and includes globals", async () => {
+  it("listActivities filters by project only", async () => {
     const f = ok([{ id: 9, name: "Dev" }]);
     const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
     await c.listActivities(2);
-    expect(f.mock.calls[0][0]).toBe("https://t.example.com/api/activities?project=2&globals=true&visible=1");
+    expect(f.mock.calls[0][0]).toBe("https://t.example.com/api/activities?project=2&visible=1");
+  });
+
+  it("listActivities never sends a globals parameter", async () => {
+    // Verified live against Kimai 2.57.0: `globals=1` returns ONLY global activities and
+    // overrides the project filter, hiding the project's own activities. Sending it would
+    // silently omit exactly the activities the user configured the key for.
+    const f = ok([]);
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    await c.listActivities(25);
+    expect(String(f.mock.calls[0][0])).not.toContain("globals");
   });
 
   it("ping returns true on success", async () => {

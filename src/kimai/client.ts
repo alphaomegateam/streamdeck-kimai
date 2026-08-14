@@ -35,8 +35,20 @@ export class KimaiClient {
     return this.request<KimaiProject[]>("/api/projects?visible=1");
   }
 
+  /**
+   * Activities selectable for a project.
+   *
+   * Deliberately sends NO `globals` parameter. Verified against a live Kimai 2.57.0:
+   * `globals=1` means "return ONLY global activities" and it *overrides* the project
+   * filter, so passing it drops the project's own activities entirely (a project with
+   * 2 own activities returned 8 globals and none of its own). Omitting it returns the
+   * correct dependent-dropdown set: the project's own activities, plus globals where
+   * the project permits them.
+   *
+   * `visible=1` is the visibility enum (1 = visible, 2 = hidden, 3 = both).
+   */
   listActivities(projectId: number): Promise<KimaiActivity[]> {
-    return this.request<KimaiActivity[]>(`/api/activities?project=${projectId}&globals=true&visible=1`);
+    return this.request<KimaiActivity[]>(`/api/activities?project=${projectId}&visible=1`);
   }
 
   async ping(): Promise<boolean> {
