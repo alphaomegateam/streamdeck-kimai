@@ -1,0 +1,207 @@
+# Kimai Timers — on-device QA checklist
+
+**Status: nothing in this document has been executed.** No Stream Deck device was attached to
+the build machine, so every check below is written for a human to run and record. Where a claim
+*was* verified some other way (unit test, live API call, simulated packed install), it is
+labelled as such and appears under [Already verified](#already-verified) — everything in the
+numbered sections is open.
+
+Fill in the Result column as you go. Anything that fails, note the actual behavior; several of
+these checks exist specifically because the failure mode is silent.
+
+## Setup
+
+You need a Stream Deck (any key model), the Stream Deck app 7.1 or newer, and a Kimai instance
+you can safely start and stop real timers on. **Prefer a test project** — several checks below
+start and stop timers, and those become real timesheet entries.
+
+Two profiles help: one with no credentials entered, one fully configured. The unconfigured
+profile is the only way to test the first-run path more than once.
+
+```bash
+npm test
+npm run build
+npx streamdeck link co.alphaomegateam.kimai.sdPlugin
+npx streamdeck restart co.alphaomegateam.kimai
+```
+
+To test the packaged artifact rather than the linked source, unlink first, then double-click the
+`.streamDeckPlugin` produced by `npx streamdeck pack co.alphaomegateam.kimai.sdPlugin`. **Do
+section 1 against the packed build**, not the linked one — the linked build cannot detect the
+packaging faults it is looking for.
+
+Plugin logs land in `co.alphaomegateam.kimai.sdPlugin/logs/`. Keep a tail open:
+
+```bash
+tail -f co.alphaomegateam.kimai.sdPlugin/logs/*.log
+```
+
+---
+
+## 1. Packaging and startup — do these first, against the packed build
+
+These gate everything else. A packaging fault makes later checks fail for reasons that have
+nothing to do with the behavior being tested.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 1.1 | Install the `.streamDeckPlugin` by double-clicking it. | Stream Deck accepts it and "Kimai Timers" appears in the actions list with four actions. | |
+| 1.2 | Immediately check the log directory for the installed plugin. | No `ERR_MODULE_NOT_FOUND`, no `Cannot use import statement outside a module`, no uncaught exception at startup. | |
+| 1.3 | Open any Property Inspector panel. | Fields render as **styled controls** — labelled rows, a real text box, a real dropdown. If you see raw unstyled text or a blank panel, `ui/lib/sdpi-components.js` did not ship. **This fails silently**: the component loader throws nothing you will see without devtools. | |
+| 1.4 | Right-click inside the Property Inspector → Inspect (devtools), Console tab. | No red errors, in particular no 404 for `lib/sdpi-components.js`. | |
+| 1.5 | **Offline render.** Disconnect the machine from the network entirely. Close and reopen each of the four panels. | Every panel still renders fully styled. This is the real proof of the no-CDN requirement — a CDN reference would degrade to unstyled controls here and nowhere else. | |
+| 1.6 | Key icons on the deck. | Each of the four actions shows its own artwork, not a generic placeholder — confirms `imgs/` shipped. | |
+
+## 2. Connection panel
+
+Drag a **Stop Timer** key onto the deck and select it; its inspector is the shared connection
+panel.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 2.1 | Panel contents. | Exactly three rows — Kimai URL, API token, Refresh (s) — plus one hint line. | |
+| 2.2 | Type `http://x` in Kimai URL. | Field shows the invalid marker. | |
+| 2.3 | Change it to `https://…`. | Marker clears. | |
+| 2.4 | Type `HTTPS://your-kimai-host` (uppercase scheme). | **Accepted, not flagged.** The plugin accepts an uppercase scheme, so the field must too. Regression check for the case-sensitivity fix. | |
+| 2.5 | API token field. | Shows dots, not characters. | |
+| 2.6 | Leave Refresh blank. | Placeholder shows a grey `3`. | |
+| 2.7 | Enter a real URL + token. Select a different key, come back. | All three values still present. | |
+| 2.8 | Open a *second* Stop key. | Same values pre-filled — they are global, one connection for all keys. | |
+| 2.9 | Change the base URL or token to something valid-but-different while keys are on the deck. | Takes effect **without** restarting the plugin (the client is rebuilt per poll). | |
+
+## 3. Current Timer key
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 3.1 | Place a **Current Timer** key with a timer running in Kimai. | Shows customer and elapsed time. | |
+| 3.2 | Watch it for ~15 s. | Elapsed ticks up once per poll — it does not freeze. | |
+| 3.3 | Stop the timer in Kimai's web UI. | Within one poll the key shows the idle text. | |
+| 3.4 | Brand-new key, before touching anything. | **Customer** and **Elapsed** are ticked, Project and Activity are not — and the key shows exactly those two lines. The panel and the key must agree. | |
+| 3.5 | Tick Project. | A third line appears on the key with no plugin restart. | |
+| 3.6 | Untick everything. | Key falls back to the idle text. | |
+| 3.7 | Leave "When idle" blank, stop all timers. | Key shows `—`. | |
+| 3.8 | Type `Idle` in "When idle". | Key shows `Idle`, again with no restart. | |
+| 3.9 | Expand **Kimai connection** inside this panel. | Holds the same shared values as section 2. | |
+| 3.10 | **Nested customer name.** With a timer running on a project that has a customer, confirm the key shows the *customer*, not the project or a blank. | This is the one shape nobody verified: the spec claims `/api/timesheets/active` returns `project.customer.name` nested when expanded. It could not be checked on the build machine because no timer was running and starting one would have written junk into production. **If the customer line is blank while Kimai's web UI shows a customer, this is the cause** — capture the raw JSON (below) and the field mapping needs adjusting. | |
+
+To capture the raw shape for 3.10, with a timer running:
+
+```bash
+TOKEN=$(op read "op://<vault>/<item>/credential")
+curl -s -H "Authorization: Bearer $TOKEN" "https://<your-kimai>/api/timesheets/active" | jq '.[0]'
+unset TOKEN
+```
+
+## 4. Start Timer key
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 4.1 | **Before credentials**, open a Start inspector. | Both hints read "Add your Kimai URL and API token below, then choose Reload." Both dropdowns show their placeholder. **Nothing spins.** | |
+| 4.2 | Expand **Kimai connection**, enter URL + token, press **Reload lists**. | Project dropdown fills within a few seconds. | |
+| 4.3 | Project labels. | Projects with a customer read `Customer — Project` (em dash). | |
+| 4.4 | Pick a project. | Activity dropdown fills. | |
+| 4.5 | **Pick a project that has its own activities** (not just globals). | The list contains that project's own activities. Regression check for the `globals` fix — before it, this list showed only generic global activities and silently omitted the project's own. Compare against Kimai's web UI for the same project. | |
+| 4.6 | Pick a project that has no activities. | Hint reads "This project has no activities." | |
+| 4.7 | Pick an activity, type a Description and Tags. Press the key. | A timer starts in Kimai with that project, activity, description and tags. | |
+| 4.8 | The Current key. | Reflects the new timer within one poll. | |
+| 4.9 | **Change the Project on a key that already has an activity stored.** | Activity resets to its placeholder and reloads for the new project. Then **press the key: it must start a timer, not flash an alert.** A retained stale activity from the old project fails at press time with an error the user cannot explain. | |
+| 4.10 | "Before starting: Stop the running timer" on a brand-new key. | **Ticked.** | |
+| 4.11 | Untick it, switch keys, come back. | Still unticked. | |
+| 4.12 | **Restart Stream Deck entirely** with it unticked, then reopen. | Still unticked, and the key still does *not* stop the running timer. This default is the only one that changes behavior rather than just display — "never stored means ON" must not silently revert an explicit OFF. | |
+| 4.13 | With it ticked: start timer A, then press Start key B. | A stops, B runs. | |
+| 4.14 | **With it unticked**: start timer A, then press Start key B. | Kimai reports `Active Entries Limit: 1`. Whether it auto-stops A or rejects B was **not** tested on the build machine (it would have written to production). Either outcome is acceptable *provided the key fails gracefully* — a red alert on the key and a logged error, never a silent no-op and never a stuck key. Record which of the two Kimai does. | |
+| 4.15 | Place two Start keys pointed at different projects. Edit one. | The other is undisturbed. | |
+
+## 5. Stop Timer key
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 5.1 | With no timer running. | Key shows the idle (greyed) state. | |
+| 5.2 | Start a timer. | Within one poll the key shows the active state. | |
+| 5.3 | Press it. | Timer stops; Current key returns to idle; the Stop key returns to idle. | |
+| 5.4 | Press it with nothing running. | Graceful — an alert or a no-op, not an error state the key gets stuck in. | |
+
+## 6. Toggle Timer key
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 6.1 | Panel fields. | Same as Start **minus** the "Before starting" checkbox — confirm it is absent. | |
+| 6.2 | Repeat 4.2–4.5 and 4.9 on this panel. | Same results. | |
+| 6.3 | Press with nothing running. | Starts a timer; icon changes to running. | |
+| 6.4 | Press again. | Stops; icon returns to idle. | |
+| 6.5 | Configure it for an already-running timer's project + activity. | Icon shows running. | |
+| 6.6 | **First-tick poll failure.** Stop Kimai (or block the host in `/etc/hosts`), then drag a *fresh* Toggle key onto the deck. | The key sits on the manifest default state — index 0, `toggle-idle` — i.e. it reads "not running" when the truth is "cannot reach Kimai." This is by design: Toggle deliberately does not repaint on a failed poll. **Confirm the log records the failure**, so the state is at least diagnosable. If this is judged too misleading in practice, it is a v1.1 change, not a bug in this build. | |
+| 6.7 | Restore Kimai. | Key resolves to the correct state within one poll. | |
+
+## 7. Error handling and recovery
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 7.1 | Replace the token with garbage. | Keys show an alert; the log records the failure **once** on entering the failed state, not once per poll. | |
+| 7.2 | Keep watching for a minute. | The poller backs off — poll frequency drops rather than hammering the server. | |
+| 7.3 | Restore the correct token. | Keys recover without a plugin restart. | |
+| 7.4 | Press **Reload lists** with a garbage token. | Within ~6 s both hints read "Couldn't reach Kimai…" and the lists empty. No spinner, no frozen panel. | |
+| 7.5 | Fix the token, press Reload. | Lists come back. | |
+| 7.6 | **Token never appears in logs.** `grep` the whole log directory for a distinctive substring of your token. | Zero matches. | |
+
+```bash
+grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ; echo "exit $? (1 = clean)"
+```
+
+## 8. Poll interval
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 8.1 | Set Refresh to `1`. Restart the plugin. | Keys update about once a second. | |
+| 8.2 | Set Refresh to `0`. Restart the plugin. | Treated as the 1 s floor, not zero. Keys keep updating. | |
+| 8.3 | Set Refresh to blank. Restart the plugin. | Treated as the 3 s default. Keys keep updating. | |
+| 8.4 | **Type `abc`** into Refresh. Restart the plugin. | Falls back to the 3 s default. **The key must keep updating** — a non-numeric entry must never stop the poller. | |
+| 8.5 | Change Refresh *without* restarting. | **The old interval stays in effect.** This is a known v1 limitation — the poller captures its interval at construction. Confirm the behavior, and confirm the README documents it. | |
+
+## 9. Property Inspector layout in the real panel chrome
+
+`ui/kimai-pi.css` hard-codes a 95px label column and `#969696` hint text on the library's
+`#2d2d2d` background. Those numbers were chosen without ever seeing the real panel.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 9.1 | Open each of the four panels at the app's default panel width. | Labels are not truncated; the label column lines up with the library's own rows rather than sitting a few pixels off. | |
+| 9.2 | Hint text legibility. | `#969696` on `#2d2d2d` is readable, not washed out. | |
+| 9.3 | Narrow the Stream Deck window as far as it goes. | No horizontal scrollbar, no controls clipped or overlapping. | |
+| 9.4 | Long values — a project named 40+ characters, a long description. | Wraps or ellipsises; does not blow out the layout. | |
+| 9.5 | If the app offers a light appearance, switch to it. | Panels remain legible (they follow the library's own theming). | |
+
+## 10. Persistence
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 10.1 | Configure all four key types. Quit Stream Deck completely. Reopen. | Every key returns with its settings and correct state within one poll. | |
+| 10.2 | Reboot the machine. | Same. | |
+
+---
+
+## Already verified
+
+Do not re-do these; they are recorded so the open list above stays honest about what is and
+isn't outstanding.
+
+- **82 unit tests pass** (`npm test`) covering the Kimai client, settings coercion, display
+  formatting, toggle decisions and the poller's backoff.
+- **`npx streamdeck validate`** passes against the built `.sdPlugin`.
+- **The `globals` parameter fix** was verified against a live Kimai 2.57.0 by direct API call:
+  `?project=25&visible=1` returned the project's own 2 activities, `&globals=1` returned 8
+  globals and *none* of the project's own. Check 4.5 confirms the fix reaches the UI.
+- **The packed plugin starts.** A packed install was simulated by copying the `.sdPlugin` to a
+  bare directory with no `node_modules` and no enclosing `package.json`, then launching it the
+  way Stream Deck does. Before the fix it died with `ERR_MODULE_NOT_FOUND: Cannot find package
+  'ws'`; after, it loads its full module graph, reads its manifest, registers its actions, and
+  blocks on the Stream Deck WebSocket — failing only with `ECONNREFUSED` because no Stream Deck
+  was listening. Checks 1.1–1.2 confirm this on real hardware.
+- **`ui/lib/sdpi-components.js` and `imgs/` are inside the archive** — verified by listing the
+  `.streamDeckPlugin` zip. Check 1.3 confirms the file actually *loads*, which listing cannot.
+
+## Not verifiable without a device, and not covered above
+
+- Behavior on Stream Deck+ dials and touchscreens — out of scope by design (keys only).
+- Windows. Everything above was written on macOS; the plugin declares Windows 10+ support in the
+  manifest but no Windows machine was involved at any point in the build.
