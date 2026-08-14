@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Current: display/frame motif with a live dot. Hollow center — this key overlays a title, so
+       the middle must stay clear. Reused as both list icon and the single key-state image. -->
+  <rect x="14" y="14" width="72" height="72" rx="11" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+  <circle cx="78" cy="22" r="8" fill="#32D74B"/>
+</svg>

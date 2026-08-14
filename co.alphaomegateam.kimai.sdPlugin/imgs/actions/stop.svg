@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Stop: neutral list icon, plain white square. State variants (stop-active/stop-idle) carry the color. -->
+  <rect x="29" y="29" width="42" height="42" rx="5" fill="#FFFFFF"/>
+</svg>

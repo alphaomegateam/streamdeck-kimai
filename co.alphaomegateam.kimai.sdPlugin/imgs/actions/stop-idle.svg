@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Stop, state 1: nothing running — greyed and inert, visibly does nothing right now. -->
+  <rect x="21" y="21" width="58" height="58" rx="8" fill="#6E7681" opacity="0.5"/>
+  <rect x="34" y="34" width="32" height="32" rx="3" fill="#6E7681" opacity="0.4"/>
+</svg>

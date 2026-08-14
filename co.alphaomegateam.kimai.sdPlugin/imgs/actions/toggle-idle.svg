@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Toggle, state 0: idle — grey swap arrows. -->
+  <path d="M18,36 H68 M56,24 L68,36 L56,48" fill="none" stroke="#6E7681" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+  <path d="M82,64 H32 M44,76 L32,64 L44,52" fill="none" stroke="#6E7681" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+</svg>
