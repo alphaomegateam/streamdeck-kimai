@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Toggle Timer</title>
+    <!-- R13: vendored locally, never a CDN. See inspector-connection.html for why it is a
+         blocking <head> script. -->
+    <script src="lib/sdpi-components.js"></script>
+    <link rel="stylesheet" href="kimai-pi.css">
+  </head>
+  <body>
+    <!--
+      Identical to the Start inspector except for `stopRunningFirst`, which is deliberately
+      ABSENT here. Spec §7.4: a Toggle key that is not already running always replaces
+      whatever timer is, and `toggle.ts` never reads the setting — so offering the checkbox
+      would be an inert control that lies about what the key does.
+
+      Project and Activity are filled at runtime by kimai-pi.js; see inspector-start.html for
+      why they carry no `datasource` attribute.
+    -->
+    <sdpi-item label="Project">
+      <sdpi-select id="project" setting="projectId" placeholder="Select a project"></sdpi-select>
+    </sdpi-item>
+    <p class="hint" id="project-status" hidden></p>
+
+    <sdpi-item label="Activity">
+      <sdpi-select id="activity" setting="activityId" placeholder="Select an activity"></sdpi-select>
+    </sdpi-item>
+    <p class="hint" id="activity-status" hidden></p>
+
+    <sdpi-item label="Description">
+      <sdpi-textfield setting="description" placeholder="Optional"></sdpi-textfield>
+    </sdpi-item>
+    <sdpi-item label="Tags">
+      <sdpi-textfield setting="tags" placeholder="Optional, comma separated"></sdpi-textfield>
+    </sdpi-item>
+
+    <sdpi-item>
+      <sdpi-button id="reload">Reload lists</sdpi-button>
+    </sdpi-item>
+
+    <details>
+      <summary>Kimai connection</summary>
+      <!-- R4: flat, top-level global settings keys — see inspector-connection.html. -->
+      <sdpi-item label="Kimai URL">
+        <sdpi-textfield
+          setting="baseUrl"
+          global
+          required
+          pattern="https://.+"
+          placeholder="https://kimai.example.com"
+        ></sdpi-textfield>
+      </sdpi-item>
+      <sdpi-item label="API token">
+        <sdpi-password setting="apiToken" global required></sdpi-password>
+      </sdpi-item>
+      <sdpi-item label="Refresh (s)">
+        <sdpi-textfield setting="pollIntervalSeconds" global placeholder="3"></sdpi-textfield>
+      </sdpi-item>
+      <p class="hint">
+        Shared by every Kimai key. The URL must start with https:// — create an API token in
+        your Kimai user profile. Refresh is how often keys check for a running timer: leave it
+        blank for 3 seconds, the minimum is 1. After changing these, choose Reload lists.
+      </p>
+    </details>
+
+    <script src="kimai-pi.js"></script>
+  </body>
+</html>

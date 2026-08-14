@@ -1,0 +1,51 @@
+/*
+ * Shared Property Inspector styling for the Kimai plugin.
+ *
+ * `sdpi-components` styles its own web components (inside their shadow roots) and injects
+ * only the page background, so any plain HTML we add — hints, section headings, buttons —
+ * would otherwise render as unstyled black-on-dark text. These rules mirror the library's
+ * own palette and metrics (`--font-family`, `--font-size`, `#969696`, and the 95px label
+ * column of `sdpi-item`) so the four inspectors read as one product.
+ */
+
+:root {
+  --kimai-font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
+  --kimai-font-size: 9pt;
+  --kimai-font-color: #969696;
+  --kimai-rule-color: #3d3d3d;
+  /* Matches the `sdpi-item` grid's first column, so hints line up under their inputs. */
+  --kimai-label-width: 95px;
+}
+
+body {
+  color: var(--kimai-font-color);
+  font-family: var(--kimai-font-family);
+  font-size: var(--kimai-font-size);
+  margin: 0;
+  padding: 10px 0 16px;
+}
+
+.hint {
+  line-height: 1.4;
+  margin: -6px 0 12px;
+  padding: 0 10px 0 var(--kimai-label-width);
+}
+
+/* `hidden` already implies `display: none`, but state it so a future `display` rule here
+   cannot silently un-hide the status lines. */
+.hint[hidden] {
+  display: none;
+}
+
+details {
+  border-top: 1px solid var(--kimai-rule-color);
+  margin: 16px 0 0;
+  padding: 12px 0 0;
+}
+
+details > summary {
+  cursor: pointer;
+  margin: 0 0 12px;
+  padding: 0 10px 0 calc(var(--kimai-label-width) - 14px);
+  user-select: none;
+}

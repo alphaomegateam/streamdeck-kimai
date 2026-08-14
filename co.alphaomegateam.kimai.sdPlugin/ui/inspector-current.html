@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Current Timer</title>
+    <!-- R13: vendored locally, never a CDN. See inspector-connection.html for why it is a
+         blocking <head> script — here it also has to be defined before the `<option>`
+         children below are parsed, or the checkbox list would never see them. -->
+    <script src="lib/sdpi-components.js"></script>
+    <link rel="stylesheet" href="kimai-pi.css">
+  </head>
+  <body>
+    <!--
+      The Current key is read-only: it displays the running timer and issues no datasource
+      requests (`current.ts` implements no `onSendToPlugin`, so the plugin would never answer
+      one).
+
+      `sdpi-checkbox-list` stores the ticked options as a string ARRAY, e.g.
+      `["customer","elapsed"]`, which is exactly the shape `toDisplayFields` in `src/logic.ts`
+      normalizes. The `value` of each option is the field name the plugin looks for and must
+      stay spelled `customer` / `project` / `activity` / `elapsed`.
+
+      The list has no `default` attribute support — its render reads only `value` — so
+      kimai-pi.js seeds a never-configured key with the plugin's own defaults (customer +
+      elapsed) rather than showing four empty boxes next to a key that displays two fields.
+    -->
+    <sdpi-item label="Show">
+      <sdpi-checkbox-list id="fields" setting="fields" columns="2">
+        <option value="customer">Customer</option>
+        <option value="project">Project</option>
+        <option value="activity">Activity</option>
+        <option value="elapsed">Elapsed</option>
+      </sdpi-checkbox-list>
+    </sdpi-item>
+    <p class="hint">Each ticked field becomes a line on the key.</p>
+
+    <sdpi-item label="When idle">
+      <!-- Left blank the plugin shows an em dash. -->
+      <sdpi-textfield setting="idleText" placeholder="—"></sdpi-textfield>
+    </sdpi-item>
+    <p class="hint">Shown when no timer is running. Leave blank for —.</p>
+
+    <details>
+      <summary>Kimai connection</summary>
+      <!-- R4: flat, top-level global settings keys — see inspector-connection.html. -->
+      <sdpi-item label="Kimai URL">
+        <sdpi-textfield
+          setting="baseUrl"
+          global
+          required
+          pattern="https://.+"
+          placeholder="https://kimai.example.com"
+        ></sdpi-textfield>
+      </sdpi-item>
+      <sdpi-item label="API token">
+        <sdpi-password setting="apiToken" global required></sdpi-password>
+      </sdpi-item>
+      <sdpi-item label="Refresh (s)">
+        <sdpi-textfield setting="pollIntervalSeconds" global placeholder="3"></sdpi-textfield>
+      </sdpi-item>
+      <p class="hint">
+        Shared by every Kimai key. The URL must start with https:// — create an API token in
+        your Kimai user profile. Refresh is how often keys check for a running timer: leave it
+        blank for 3 seconds, the minimum is 1.
+      </p>
+    </details>
+
+    <script src="kimai-pi.js"></script>
+  </body>
+</html>

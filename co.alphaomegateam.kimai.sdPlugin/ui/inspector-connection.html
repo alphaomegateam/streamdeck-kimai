@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Stop Timer</title>
+    <!--
+      R13: the library is vendored under `lib/` and referenced relatively. Never load it from
+      a CDN — a distributed plugin that fetches code from an external host breaks offline and
+      is a supply-chain risk.
+
+      Loaded as a blocking script in <head> so every `sdpi-*` element is defined before the
+      body is parsed. That matters: the components pick up `<option>` children through a
+      MutationObserver, which only sees nodes added AFTER the element is upgraded.
+    -->
+    <script src="lib/sdpi-components.js"></script>
+    <link rel="stylesheet" href="kimai-pi.css">
+  </head>
+  <body>
+    <!--
+      The Stop key has no settings of its own (it stops whatever timer is running), so this
+      panel is purely the shared Kimai connection.
+
+      Every field carries `global`, which binds it to the plugin's GLOBAL settings, and the
+      `setting` names are flat top-level keys — `baseUrl`, `apiToken`, `pollIntervalSeconds`.
+      That is R4, and it is what `toConnection` in `src/settings.ts` reads. sdpi-components
+      treats a dotted `setting` as a path, so a nested `connection.baseUrl` would store a
+      shape the plugin deliberately ignores.
+    -->
+    <sdpi-item label="Kimai URL">
+      <sdpi-textfield
+        setting="baseUrl"
+        global
+        required
+        pattern="https://.+"
+        placeholder="https://kimai.example.com"
+      ></sdpi-textfield>
+    </sdpi-item>
+    <sdpi-item label="API token">
+      <!-- `sdpi-password` renders an obscured input. The token lives only in global settings. -->
+      <sdpi-password setting="apiToken" global required></sdpi-password>
+    </sdpi-item>
+    <sdpi-item label="Refresh (s)">
+      <!-- Left blank the plugin uses 3 seconds; anything under 1 is raised to 1. -->
+      <sdpi-textfield setting="pollIntervalSeconds" global placeholder="3"></sdpi-textfield>
+    </sdpi-item>
+    <p class="hint">
+      Shared by every Kimai key. The URL must start with https:// — create an API token in
+      your Kimai user profile. Refresh is how often keys check for a running timer: leave it
+      blank for 3 seconds, the minimum is 1.
+    </p>
+  </body>
+</html>
