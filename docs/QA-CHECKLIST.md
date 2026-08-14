@@ -102,7 +102,7 @@ a user to the wrong fix, which is the whole reason this reports a cause.
 | 3.7 | Leave "When idle" blank, stop all timers. | Key shows `—`. | |
 | 3.8 | Type `Idle` in "When idle". | Key shows `Idle`, again with no restart. | |
 | 3.9 | Expand **Kimai connection** inside this panel. | Holds the same shared values as section 2. | |
-| 3.10 | **Nested customer name.** With a timer running on a project that has a customer, confirm the key shows the *customer*, not the project or a blank. | This is the one shape nobody verified: the spec claims `/api/timesheets/active` returns `project.customer.name` nested when expanded. It could not be checked on the build machine because no timer was running and starting one would have written junk into production. **If the customer line is blank while Kimai's web UI shows a customer, this is the cause** — capture the raw JSON (below) and the field mapping needs adjusting. | |
+| 3.10 | **Nested customer name.** With a timer running on a project that has a customer, confirm the key shows the *customer*, not the project or a blank. | **Largely closed after this document was written.** A live read against Kimai 2.57.0, with a real timer running, confirmed the active-timer call returns customer, project *and* activity names together in one request — no second lookup — exactly as spec §5 claims. Still unproven is only the precise field *path* (`project.customer.name`), because that read went through a formatting layer rather than raw JSON. So if the customer line is blank while Kimai's web UI shows one, the data is definitely present and only the mapping is wrong — capture the raw JSON below. | |
 
 To capture the raw shape for 3.10, with a timer running:
 
@@ -235,6 +235,16 @@ isn't outstanding.
   was listening. Checks 1.1–1.2 confirm this on real hardware.
 - **`ui/lib/sdpi-components.js` and `imgs/` are inside the archive** — verified by listing the
   `.streamDeckPlugin` zip. Check 1.3 confirms the file actually *loads*, which listing cannot.
+- **The active-timer call carries customer, project and activity names in one request** —
+  confirmed live against Kimai 2.57.0 with a real running timer. This is the architectural claim
+  spec §5 rests on ("no second lookup"), and it holds. Only the exact field path is still
+  unproven; see 3.10.
+- **`GET /api/version` exists and responds** on Kimai 2.57.0 — this is the endpoint the Test
+  Connection button pings, so the button will not report a false failure for a missing endpoint.
+  Check 2.10 still confirms the round trip through the panel.
+- **Kimai's concurrent-timer limit is 1** (`Active Entries Limit: 1`, tracking mode `default`,
+  overlapping allowed) — read from the live server config. What is still open is only whether a
+  concurrent start *auto-stops* or *rejects*; see 4.14.
 
 ## Not verifiable without a device, and not covered above
 
