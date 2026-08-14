@@ -74,6 +74,12 @@
       <sdpi-item label="Refresh (s)">
         <sdpi-textfield setting="pollIntervalSeconds" global placeholder="3"></sdpi-textfield>
       </sdpi-item>
+      <!-- Spec §6.1 — see inspector-connection.html. Wired by kimai-pi.js via these ids. -->
+      <sdpi-item>
+        <sdpi-button id="test-connection">Test connection</sdpi-button>
+      </sdpi-item>
+      <p class="hint" id="test-connection-status" hidden></p>
+
       <p class="hint">
         Shared by every Kimai key. The URL must start with https:// — create an API token in
         your Kimai user profile. Refresh is how often keys check for a running timer: leave it

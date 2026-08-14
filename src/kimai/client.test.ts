@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { KimaiClient, normalizeBaseUrl } from "./client";
+import { KimaiClient, KimaiHttpError, normalizeBaseUrl } from "./client";
 
 describe("normalizeBaseUrl", () => {
   it("strips a trailing slash", () => {
@@ -76,15 +76,25 @@ describe("KimaiClient list methods", () => {
     expect(String(f.mock.calls[0][0])).not.toContain("globals");
   });
 
-  it("ping returns true on success", async () => {
+  it("ping reports success", async () => {
     const c = new KimaiClient("https://t.example.com", "t", ok({ version: "2.x" }) as unknown as typeof fetch);
-    expect(await c.ping()).toBe(true);
+    expect(await c.ping()).toEqual({ ok: true });
   });
 
-  it("ping returns false on failure", async () => {
-    const f = vi.fn(async () => new Response("x", { status: 500 }));
+  it("ping reports failure and KEEPS the error, so the panel can name it (spec §11)", async () => {
+    const f = vi.fn(async () => new Response("x", { status: 401 }));
     const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
-    expect(await c.ping()).toBe(false);
+    const outcome = await c.ping();
+    expect(outcome.ok).toBe(false);
+    // A bare boolean here is what made "reports the specific error" impossible.
+    expect((outcome as { error: unknown }).error).toBeInstanceOf(KimaiHttpError);
+    expect(((outcome as { error: KimaiHttpError }).error).status).toBe(401);
+  });
+
+  it("ping never throws when the transport itself fails", async () => {
+    const f = vi.fn(async () => { throw new TypeError("fetch failed"); });
+    const c = new KimaiClient("https://t.example.com", "t", f as unknown as typeof fetch);
+    await expect(c.ping()).resolves.toMatchObject({ ok: false });
   });
 });
 

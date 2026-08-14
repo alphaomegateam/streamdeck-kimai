@@ -1,8 +1,12 @@
 import { describe, it, expect } from "vitest";
+import { KimaiHttpError } from "./kimai/client";
 import {
+  currentKeyTitle,
   decideToggle,
+  describePingFailure,
   formatDisplay,
   localIsoDateTime,
+  OFFLINE_TITLE,
   toActivityItems,
   toDisplayFields,
   toId,
@@ -232,5 +236,110 @@ describe("localIsoDateTime", () => {
     expect(localIsoDateTime(utcNoon)).toBe(
       `2026-06-${String(utcNoon.getDate()).padStart(2, "0")}T${String(utcNoon.getHours()).padStart(2, "0")}:00:00`,
     );
+  });
+});
+
+describe("describePingFailure", () => {
+  const http = (status: number, statusText = "") => new KimaiHttpError(status, statusText, "/api/version", "");
+
+  it("names a rejected token rather than a generic failure", () => {
+    expect(describePingFailure(http(401, "Unauthorized"))).toMatch(/token/i);
+    expect(describePingFailure(http(401, "Unauthorized"))).toContain("401");
+  });
+
+  it("separates 403 (no API permission) from 401 (bad token)", () => {
+    expect(describePingFailure(http(403, "Forbidden"))).not.toBe(describePingFailure(http(401, "Unauthorized")));
+    expect(describePingFailure(http(403, "Forbidden"))).toMatch(/403/);
+  });
+
+  it("reads a 404 as the wrong URL, not a bad token", () => {
+    const msg = describePingFailure(http(404, "Not Found"));
+    expect(msg).toMatch(/URL/i);
+    expect(msg).not.toMatch(/token/i);
+  });
+
+  it("reports a 5xx as the server's problem", () => {
+    expect(describePingFailure(http(503, "Service Unavailable"))).toMatch(/server error \(503\)/);
+  });
+
+  it("falls back to the raw status for any other HTTP code", () => {
+    expect(describePingFailure(http(418, "I'm a teapot"))).toBe("Kimai answered 418 I'm a teapot.");
+  });
+
+  it("digs the DNS failure out of fetch's cause chain", () => {
+    // Node's fetch reports every transport failure as `TypeError: fetch failed` and puts the
+    // real one in `cause`; reading only the top level would say nothing actionable.
+    const cause = Object.assign(new Error("getaddrinfo ENOTFOUND kimai.example.com"), { code: "ENOTFOUND" });
+    const err = Object.assign(new TypeError("fetch failed"), { cause });
+    expect(describePingFailure(err)).toMatch(/DNS/);
+  });
+
+  it("distinguishes a refused connection from DNS", () => {
+    const err = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }) });
+    expect(describePingFailure(err)).toMatch(/refused/i);
+  });
+
+  it("names an untrusted certificate as a TLS problem", () => {
+    const err = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("self signed certificate"), { code: "DEPTH_ZERO_SELF_SIGNED_CERT" }),
+    });
+    expect(describePingFailure(err)).toMatch(/TLS certificate/);
+  });
+
+  it("names an expired certificate distinctly from an untrusted one", () => {
+    const expired = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("x"), { code: "CERT_HAS_EXPIRED" }) });
+    expect(describePingFailure(expired)).toMatch(/expired/);
+  });
+
+  it("survives a self-referential cause chain", () => {
+    const err: Error & { cause?: unknown } = new Error("loop");
+    err.cause = err;
+    expect(describePingFailure(err)).toBe("Connection failed: loop");
+  });
+
+  it("says something usable for a non-Error throw", () => {
+    expect(describePingFailure("nope")).toBe("Connection failed for an unknown reason.");
+  });
+
+  it("never echoes anything token-shaped — it only ever sees a status, a code, or a message", () => {
+    // Regression guard for the one rule this function must not break.
+    const err = new KimaiHttpError(401, "Unauthorized", "/api/version", '{"message":"Invalid credentials"}');
+    expect(describePingFailure(err)).not.toContain("Invalid credentials");
+  });
+});
+
+describe("currentKeyTitle", () => {
+  const fields: DisplayFields = { customer: true, project: false, activity: false, elapsed: false };
+  const opts = { fields, nowMs: new Date("2026-08-14T10:00:00").getTime(), idleText: "—" };
+  const state = {
+    id: 5,
+    begin: "2026-08-14T09:00:00",
+    customerName: "Creative People",
+    projectName: "Loxo",
+    activityName: "Dev",
+    projectId: 2,
+    activityId: 9,
+  };
+
+  it("reports a poll failure instead of claiming the timer is idle", () => {
+    // The whole point of the split: `state: null` alone cannot tell these two apart.
+    expect(currentKeyTitle({ state: null, error: new Error("401") }, opts)).toBe(OFFLINE_TITLE);
+    expect(currentKeyTitle({ state: null, error: null }, opts)).toBe("—");
+  });
+
+  it("prefers the error even if a stale state is still attached", () => {
+    expect(currentKeyTitle({ state, error: new Error("down") }, opts)).toBe(OFFLINE_TITLE);
+  });
+
+  it("renders the running timer when the poll succeeded", () => {
+    expect(currentKeyTitle({ state, error: null }, opts)).toBe("Creative People");
+  });
+
+  it("renders idle text before the first tick has landed", () => {
+    expect(currentKeyTitle(undefined, opts)).toBe("—");
+  });
+
+  it("uses the key's configured idle text", () => {
+    expect(currentKeyTitle({ state: null, error: null }, { ...opts, idleText: "Idle" })).toBe("Idle");
   });
 });

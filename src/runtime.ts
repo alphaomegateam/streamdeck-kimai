@@ -4,8 +4,8 @@ import streamDeck from "@elgato/streamdeck";
 // so nothing is added to the bundle.
 import type { JsonValue } from "@elgato/utils";
 import type { KimaiClient } from "./kimai/client";
-import { localIsoDateTime, toActivityItems, toId, toProjectItems, type TimerKeyConfig } from "./logic";
-import { makeClient, pollIntervalMs, toConnection, type ConnectionSettings, type GlobalSettings } from "./settings";
+import { describePingFailure, localIsoDateTime, toActivityItems, toId, toProjectItems, type TimerKeyConfig } from "./logic";
+import { makeClient, pollIntervalMs, toConnection, validateConnection, type ConnectionSettings, type GlobalSettings } from "./settings";
 import { ActiveTimerPoller, type PollerSubscriber } from "./state/poller";
 
 const logger = streamDeck.logger.createScope("Runtime");
@@ -267,13 +267,51 @@ export async function startConfiguredTimer(
 }
 
 /**
- * Answers a Property Inspector datasource request, replying on the PI channel.
+ * Runs the Property Inspector's "Test Connection" and returns what the panel should show.
  *
- * Contract consumed by Task 12's inspectors — request `{ event: "getProjects" }` or
- * `{ event: "getActivities", projectId }`, reply `{ event: "projects" | "activities",
- * items: { label, value }[] }`. Unknown events and requests made without a usable
- * connection are silently ignored, which leaves the PI's select empty rather than throwing
- * into the SDK's event dispatch.
+ * Spec §6.1 + §11: the panel reports the *specific* failure, so this distinguishes "you have
+ * not filled the fields in" from a 401 from DNS from TLS — see {@link describePingFailure}.
+ *
+ * Global settings are re-read first rather than trusting {@link cachedConnection}: the user
+ * has almost certainly just typed the URL or pasted the token into the panel, and
+ * `sdpi-textfield` saves on a debounce, so the cache can be a beat behind the fields the user
+ * is looking at. Testing a stale token would be worse than not offering the button.
+ *
+ * The returned message never contains the API token — only a status code, a socket error
+ * class, or the base URL.
+ */
+async function runConnectionTest(): Promise<{ ok: boolean; message: string }> {
+  await refreshConnection();
+  const connection = currentConnection();
+
+  const invalid = validateConnection(connection);
+  if (invalid !== null) {
+    return { ok: false, message: invalid };
+  }
+
+  const client = makeClient(connection);
+  if (client === null) {
+    // Unreachable in practice (`validateConnection` just passed, and `makeClient` runs the
+    // same check) — kept so a future divergence between the two is not a crash.
+    return { ok: false, message: "Enter the Kimai URL and API token first." };
+  }
+
+  const outcome = await client.ping();
+  return outcome.ok
+    ? { ok: true, message: `Connected. Kimai answered at ${connection!.baseUrl}.` }
+    : { ok: false, message: describePingFailure(outcome.error) };
+}
+
+/**
+ * Answers a Property Inspector request, replying on the PI channel.
+ *
+ * Contract consumed by the inspectors — request `{ event: "getProjects" }`,
+ * `{ event: "getActivities", projectId }` or `{ event: "testConnection" }`; reply
+ * `{ event: "projects" | "activities", items: { label, value }[] }` or
+ * `{ event: "testConnection", ok, message }`. Unknown events and datasource requests made
+ * without a usable connection are silently ignored, which leaves the PI's select empty rather
+ * than throwing into the SDK's event dispatch. `testConnection` is the one request that
+ * always answers — silence is the very thing it exists to rule out.
  *
  * `projectId` is run through {@link toId} (R3) because the PI's own `sdpi-select` hands its
  * value back as a string — a `typeof === "number"` guard would reject every real request.
@@ -285,7 +323,7 @@ export async function startConfiguredTimer(
  * itself — there is no `streamDeck.ui.current`, and `Action` has no `sendToPropertyInspector`
  * despite a stale `{@link Action.sendToPropertyInspector}` reference in the SDK's own JSDoc.)
  */
-export async function handlePiDatasource(payload: JsonValue): Promise<void> {
+export async function handlePiMessage(payload: JsonValue): Promise<void> {
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return;
   }
@@ -293,7 +331,21 @@ export async function handlePiDatasource(payload: JsonValue): Promise<void> {
   // Match the request BEFORE touching the connection, so an inspector message this helper
   // does not own stays a silent no-op rather than logging a misleading warning.
   const request = payload.event;
-  if (request !== "getProjects" && request !== "getActivities") {
+  if (request !== "getProjects" && request !== "getActivities" && request !== "testConnection") {
+    return;
+  }
+
+  if (request === "testConnection") {
+    // Its own try/catch: unlike the datasource replies, a thrown error here must still
+    // produce an answer, or the panel sits on "Testing…" until its timeout.
+    try {
+      const result = await runConnectionTest();
+      logger.info(`Test Connection: ${result.ok ? "ok" : `failed — ${result.message}`}`);
+      await streamDeck.ui.sendToPropertyInspector({ event: "testConnection", ...result });
+    } catch (err) {
+      logger.error(`Test Connection could not be run: ${message(err)}`);
+      await streamDeck.ui.sendToPropertyInspector({ event: "testConnection", ok: false, message: `Test failed: ${message(err)}` });
+    }
     return;
   }
 

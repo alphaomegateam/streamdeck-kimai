@@ -2,12 +2,14 @@ import {
   action,
   SingletonAction,
   type DidReceiveSettingsEvent,
+  type SendToPluginEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
+import type { JsonValue } from "@elgato/utils";
 import type { ActiveTimerState } from "../kimai/types";
-import { formatDisplay, toDisplayFields, type DisplayFields } from "../logic";
-import { PollerSubscriptions } from "../runtime";
+import { currentKeyTitle, toDisplayFields, type DisplayFields } from "../logic";
+import { handlePiMessage, PollerSubscriptions } from "../runtime";
 
 /**
  * Per-action settings for a Current Timer key (design spec §7.3).
@@ -26,9 +28,6 @@ type CurrentSettings = {
   fields?: Record<string, boolean> | string[];
   idleText?: string;
 };
-
-/** Rendered on the key while polling is failing, distinct from a genuine idle state — see {@link CurrentTimerAction.#render}. */
-const CONNECTION_ERROR_TEXT = "⚠\nOffline";
 
 /**
  * Displays the running Kimai timer's fields, read-only (design spec §7.3).
@@ -75,31 +74,28 @@ export class CurrentTimerAction extends SingletonAction<CurrentSettings> {
   }
 
   /**
+   * The Current key issues no datasource requests, but its inspector carries the shared
+   * connection block and therefore the **Test Connection** button (spec §6.1).
+   */
+  override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, CurrentSettings>): Promise<void> {
+    await handlePiMessage(ev.payload);
+  }
+
+  /**
    * Renders the key from the latest known poller state and settings.
    *
-   * `state === null` is ambiguous on its own — it means either "no timer is running" or
-   * "the last poll failed" — so this distinguishes the two using the `error` recorded
-   * alongside it: a poll failure renders a persistent `CONNECTION_ERROR_TEXT` (spec §11),
-   * while a genuine idle (`error === null`) renders the user's configured `idleText` (spec
-   * §7.3). `showAlert` was considered for the failure case but rejected: it is a transient
-   * overlay that clears on its own, so it would not stay visible across repeated failed
-   * polls the way a wrong "no timer running" reading would otherwise mislead the user.
+   * The failing-vs-idle-vs-running decision itself is {@link currentKeyTitle} — pure, and
+   * tested. This method is only the plumbing: read the per-key caches, take the clock, paint.
    */
   #render(actionRef: WillAppearEvent<CurrentSettings>["action"], id: string): void {
     if (!actionRef.isKey()) return;
 
-    const latest = this.#latest.get(id);
     const settings = this.#settings.get(id) ?? {};
     const fields = toDisplayFields(settings.fields as string[] | DisplayFields | undefined);
     const idleText = settings.idleText ?? "—";
 
-    if (latest?.error) {
-      void actionRef.setTitle(CONNECTION_ERROR_TEXT);
-      return;
-    }
-
     // Elapsed must be recomputed from `begin` on every tick (spec §7.3), so `nowMs` is
     // captured fresh here rather than at `onWillAppear` time.
-    void actionRef.setTitle(formatDisplay(latest?.state ?? null, { fields, nowMs: Date.now(), idleText }));
+    void actionRef.setTitle(currentKeyTitle(this.#latest.get(id), { fields, nowMs: Date.now(), idleText }));
   }
 }

@@ -10,7 +10,7 @@ import streamDeck, {
 import type { JsonValue } from "@elgato/utils";
 import type { ActiveTimerState } from "../kimai/types";
 import { decideToggle, toTimerKeyConfig, type TimerKeySettings } from "../logic";
-import { clientFactory, getPoller, handlePiDatasource, message, PollerSubscriptions, startConfiguredTimer } from "../runtime";
+import { clientFactory, getPoller, handlePiMessage, message, PollerSubscriptions, startConfiguredTimer } from "../runtime";
 import { toActiveState } from "../state/poller";
 
 const logger = streamDeck.logger.createScope("ToggleTimer");
@@ -111,22 +111,19 @@ export class ToggleTimerAction extends SingletonAction<TimerKeySettings> {
   }
 
   override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, TimerKeySettings>): Promise<void> {
-    await handlePiDatasource(ev.payload);
+    await handlePiMessage(ev.payload);
   }
 
   /**
    * Paints the key's icon from the latest tick and its current settings.
    *
-   * A failed poll is NOT rendered as idle. `state === null` from the poller means either
-   * "no timer is running" or "the poll failed", and this action's two manifest states are
-   * both positive claims — showing `toggle-idle` on a failed poll would assert "your timer
-   * is not running" on no evidence, flickering the icon for the length of any outage. There
-   * is no third state to render (the manifest declares two, and Task 11 must not change it)
-   * and `showAlert` is a transient overlay that would not persist across repeated failures,
-   * so the honest option is to leave the last painted icon alone until a tick succeeds.
-   * Unlike Current — which owns the key's title and can hold a persistent "⚠ Offline" — this
-   * key has no surface on which to say so. `onKeyDown` is unaffected either way: it re-reads
-   * the running timesheet from Kimai instead of trusting this cache.
+   * A failed poll is NOT rendered as idle — this key HOLDS its last paint. `state === null`
+   * from the poller means either "no timer is running" or "the poll failed", and both of this
+   * action's manifest states are positive claims, so painting `toggle-idle` on a failure
+   * would assert "your timer is not running" on no evidence, flickering the icon for the
+   * length of any outage. The full policy, and what the other three actions do instead, is
+   * written out above `PollerSubscriptions` in `runtime.ts`. `onKeyDown` is unaffected
+   * either way: it re-reads the running timesheet from Kimai instead of trusting this cache.
    */
   #render(actionRef: WillAppearEvent<TimerKeySettings>["action"], id: string): void {
     if (!actionRef.isKey()) return;

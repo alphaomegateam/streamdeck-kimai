@@ -1,7 +1,7 @@
 import streamDeck, { action, SingletonAction, type KeyDownEvent, type SendToPluginEvent } from "@elgato/streamdeck";
 import type { JsonValue } from "@elgato/utils";
 import { toTimerKeyConfig, type TimerKeySettings } from "../logic";
-import { clientFactory, getPoller, handlePiDatasource, message, startConfiguredTimer } from "../runtime";
+import { clientFactory, getPoller, handlePiMessage, message, startConfiguredTimer } from "../runtime";
 
 const logger = streamDeck.logger.createScope("StartTimer");
 
@@ -49,6 +49,6 @@ export class StartTimerAction extends SingletonAction<TimerKeySettings> {
   }
 
   override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, TimerKeySettings>): Promise<void> {
-    await handlePiDatasource(ev.payload);
+    await handlePiMessage(ev.payload);
   }
 }

@@ -2,11 +2,13 @@ import streamDeck, {
   action,
   SingletonAction,
   type KeyDownEvent,
+  type SendToPluginEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
+import type { JsonObject, JsonValue } from "@elgato/utils";
 import type { ActiveTimerState } from "../kimai/types";
-import { clientFactory, message, PollerSubscriptions } from "../runtime";
+import { clientFactory, handlePiMessage, message, PollerSubscriptions } from "../runtime";
 
 const logger = streamDeck.logger.createScope("StopTimer");
 
@@ -75,5 +77,13 @@ export class StopTimerAction extends SingletonAction {
       logger.error(`Failed to stop timesheet ${active.id}: ${message(err)}`);
       await ev.action.showAlert();
     }
+  }
+
+  /**
+   * The Stop key has no settings of its own, but its inspector IS the shared connection
+   * panel, so it is where most users will press **Test Connection** (spec §6.1).
+   */
+  override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, JsonObject>): Promise<void> {
+    await handlePiMessage(ev.payload);
   }
 }

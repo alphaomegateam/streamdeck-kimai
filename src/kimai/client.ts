@@ -4,6 +4,41 @@ export function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
+/**
+ * A Kimai response that came back but was not `ok`.
+ *
+ * Carries `status` as a field rather than leaving it buried in the message so callers can
+ * branch on it — the Property Inspector's Test Connection has to tell "the token is wrong"
+ * (401/403) from "this URL is not a Kimai" (404) from "Kimai is broken" (5xx), which spec §11
+ * requires and which parsing the message string would only fake. The message text is
+ * unchanged from before this class existed.
+ *
+ * The body snippet is capped at 200 characters and never contains the API token: it is
+ * Kimai's own response body, and the token travels only in the request header.
+ */
+export class KimaiHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly statusText: string,
+    readonly path: string,
+    readonly bodySnippet: string,
+  ) {
+    super(`Kimai ${status} ${statusText} on ${path}: ${bodySnippet}`);
+    this.name = "KimaiHttpError";
+  }
+}
+
+/**
+ * The outcome of {@link KimaiClient.ping}.
+ *
+ * Deliberately NOT a bare boolean. Spec §11 requires the Property Inspector's Test
+ * Connection to report "the specific error (401, DNS, TLS, etc.)", and a boolean throws away
+ * exactly the information needed to do that. Presentation is not the client's job, so the
+ * failure carries the raw error and `describePingFailure` in `logic.ts` — pure, and tested —
+ * turns it into the sentence the user reads.
+ */
+export type PingOutcome = { ok: true } | { ok: false; error: unknown };
+
 export class KimaiClient {
   private readonly base: string;
   constructor(baseUrl: string, private readonly token: string, private readonly fetchImpl: typeof fetch = fetch) {
@@ -21,7 +56,7 @@ export class KimaiClient {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new Error(`Kimai ${res.status} ${res.statusText} on ${path}: ${body.slice(0, 200)}`);
+      throw new KimaiHttpError(res.status, res.statusText, path, body.slice(0, 200));
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
@@ -51,12 +86,19 @@ export class KimaiClient {
     return this.request<KimaiActivity[]>(`/api/activities?project=${projectId}&visible=1`);
   }
 
-  async ping(): Promise<boolean> {
+  /**
+   * Checks that the configured URL + token reach a Kimai (Property Inspector "Test
+   * Connection", spec §6.1).
+   *
+   * Never throws — a failed test is an answer, not an exception — but unlike a boolean it
+   * keeps the error so the panel can say *why*. See {@link PingOutcome}.
+   */
+  async ping(): Promise<PingOutcome> {
     try {
       await this.request("/api/version");
-      return true;
-    } catch {
-      return false;
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error };
     }
   }
 

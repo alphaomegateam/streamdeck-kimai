@@ -9,7 +9,7 @@
  *
  *   1. It sends `{ event: <datasource> }` and then waits for a `sendToPropertyInspector`
  *      message whose `payload.event` EQUALS that same string. The plugin (`runtime.ts`
- *      `handlePiDatasource`) answers `getProjects` with `{ event: "projects", ... }` and
+ *      `handlePiMessage`) answers `getProjects` with `{ event: "projects", ... }` and
  *      `getActivities` with `{ event: "activities", ... }`, so the component's own matcher
  *      would never fire and the select would sit on "Loading..." forever.
  *   2. It has no way to attach a parameter, so the activities request would go out without
@@ -69,7 +69,7 @@
   }
 
   /**
-   * Sends a datasource request and resolves with the plugin's items.
+   * Sends a request to the plugin and resolves with the payload of its reply.
    *
    * Resolves with `null` — never rejects, never hangs — when no reply arrives within
    * {@link REPLY_TIMEOUT_MS}, which is what every one of the plugin's silent paths looks like
@@ -78,7 +78,7 @@
    * Note `client.send("sendToPlugin", ...)` rather than `client.sendToPlugin(...)`: v4.0.1's
    * `streamDeckClient` has no `sendToPlugin` method, only the generic `send(event, payload)`.
    */
-  function requestItems(request, replyEvent) {
+  function requestReply(request, replyEvent) {
     return new Promise((resolve) => {
       let settled = false;
 
@@ -93,7 +93,7 @@
       const onMessage = (ev) => {
         const payload = ev && ev.payload;
         if (!payload || payload.event !== replyEvent) return;
-        finish(Array.isArray(payload.items) ? payload.items : []);
+        finish(payload);
       };
 
       const timer = setTimeout(() => finish(null), REPLY_TIMEOUT_MS);
@@ -105,6 +105,13 @@
         .then(() => client.send("sendToPlugin", request))
         .catch(() => finish(null));
     });
+  }
+
+  /** {@link requestReply} for the two datasource requests: resolves with the item array, or `null`. */
+  async function requestItems(request, replyEvent) {
+    const reply = await requestReply(request, replyEvent);
+    if (reply === null) return null;
+    return Array.isArray(reply.items) ? reply.items : [];
   }
 
   /**
@@ -260,6 +267,44 @@
     await loadAll();
   }
 
+  /**
+   * Wires the **Test Connection** button, present in all four panels (spec §6.1).
+   *
+   * The inspector never calls Kimai itself — it cannot (CORS), and the token must not enter a
+   * webview — so the button asks the plugin to run the check and reports the sentence the
+   * plugin sends back. That sentence names the specific failure (401 / DNS / TLS / …) per
+   * spec §11; see `describePingFailure` in `src/logic.ts`.
+   *
+   * The button is disabled for the duration so a second click cannot leave two replies racing
+   * for the same status line.
+   */
+  function initTestConnection() {
+    const buttonEl = document.getElementById("test-connection");
+    const statusEl = document.getElementById("test-connection-status");
+    if (!buttonEl) return;
+
+    buttonEl.addEventListener("click", async () => {
+      if (buttonEl.disabled) return;
+      buttonEl.disabled = true;
+      setStatus(statusEl, "Testing…");
+
+      try {
+        const reply = await requestReply({ event: "testConnection" }, "testConnection");
+
+        // Unlike a datasource request, silence here is never expected — the plugin always
+        // answers this one — so it means the plugin is not running or not listening.
+        setStatus(
+          statusEl,
+          reply === null
+            ? "No answer from the plugin. Try restarting Stream Deck."
+            : String(reply.message || (reply.ok ? "Connected." : "Connection failed.")),
+        );
+      } finally {
+        buttonEl.disabled = false;
+      }
+    });
+  }
+
   /** Seeds the Current inspector's field checkboxes on a key that has never been configured. */
   async function initCurrent() {
     const fieldsEl = document.getElementById("fields");
@@ -284,4 +329,9 @@
   const report = (where) => (err) => console.error(`Kimai property inspector (${where}):`, err);
   void initTimerKey().catch(report("dropdowns"));
   void initCurrent().catch(report("display fields"));
+  try {
+    initTestConnection();
+  } catch (err) {
+    report("test connection")(err);
+  }
 })();
