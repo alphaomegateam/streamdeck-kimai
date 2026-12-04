@@ -14,7 +14,7 @@ import typescript from "@rollup/plugin-typescript";
  * graph at build time and fails the build if a package appears in the bundle without an
  * entry here, so adding a dependency cannot silently drop its notice.
  *
- * Derived from the bundle itself, not from `package.json`: `package-lock.json` lists plenty
+ * Derived from the bundle itself, not from `package.json`: `pnpm-lock.yaml` lists plenty
  * of packages that are dev-only or tree-shaken away. To re-derive by hand (`require()` on a
  * `.js.map` file throws — Node picks the CJS loader off the extension and it is not JSON —
  * so this reads and parses it explicitly):
@@ -103,7 +103,7 @@ function packageOf(id) {
 /**
  * Fails the build if the bundle pulled in a package that {@link NOTICES} does not cover.
  *
- * Without this, `npm install <something>` silently ships unattributed third-party code —
+ * Without this, `pnpm add <something>` silently ships unattributed third-party code —
  * the exact defect this banner exists to fix, reintroduced by the next dependency.
  */
 const verifyLicenseNotice = {

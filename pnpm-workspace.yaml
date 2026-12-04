@@ -1,0 +1,3 @@
+allowBuilds:
+  # vitest -> vite -> esbuild: postinstall checks the platform binary.
+  esbuild: true

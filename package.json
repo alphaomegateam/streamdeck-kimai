@@ -6,6 +6,7 @@
   "license": "MIT",
   "author": "Alpha Omega Team",
   "engines": { "node": ">=24" },
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
