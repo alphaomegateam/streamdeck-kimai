@@ -22,8 +22,8 @@ profile is the only way to test the first-run path more than once.
 of `link`.** Start here:
 
 ```bash
-npm test
-npm run build
+pnpm test
+pnpm build
 npx streamdeck pack co.alphaomegateam.kimai.sdPlugin --force
 git checkout -- co.alphaomegateam.kimai.sdPlugin/manifest.json   # pack reformats it in place
 ```
@@ -246,7 +246,7 @@ grep -r "<first 8 chars of your token>" co.alphaomegateam.kimai.sdPlugin/logs/ ;
 Do not re-do these; they are recorded so the open list above stays honest about what is and
 isn't outstanding.
 
-- **The unit tests pass** (`npm test`). They cover the Kimai client (request shape, Bearer
+- **The unit tests pass** (`pnpm test`). They cover the Kimai client (request shape, Bearer
   header, URL normalization, error mapping, `ping`), settings coercion, display formatting, the
   Current key's offline-vs-idle-vs-running title, toggle decisions, the Test Connection error
   messages, and the poller's state flattening, elapsed computation, mid-await stop, backoff

@@ -33,8 +33,8 @@ app installs it and "Kimai Timers" appears in your actions list.
 To build and install from source instead:
 
 ```bash
-npm install
-npm run build
+pnpm install
+pnpm build
 npx streamdeck link co.alphaomegateam.kimai.sdPlugin
 ```
 
@@ -189,10 +189,10 @@ change.
 ## Development
 
 ```bash
-npm install
-npm test          # vitest
-npm run build     # rollup → co.alphaomegateam.kimai.sdPlugin/bin/plugin.js
-npm run watch     # rebuild on change
+pnpm install
+pnpm test         # vitest
+pnpm build        # rollup → co.alphaomegateam.kimai.sdPlugin/bin/plugin.js
+pnpm watch        # rebuild on change
 npx streamdeck validate co.alphaomegateam.kimai.sdPlugin
 npx streamdeck pack co.alphaomegateam.kimai.sdPlugin
 ```
